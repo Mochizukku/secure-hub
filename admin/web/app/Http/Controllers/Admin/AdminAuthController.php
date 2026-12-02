@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Admin\AdminMobileChallenge;
 use App\Admin\AdminOtp;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureAdmin;
@@ -116,17 +117,7 @@ class AdminAuthController extends Controller
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
 
-        if (Schema::hasTable('admin_audit_events')) {
-            DB::table('admin_audit_events')->insert([
-                'actor' => $user->email,
-                'action' => 'Admin Signed In',
-                'target' => 'Verified with email code',
-                'severity' => 'info',
-                'metadata' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
+        $this->recordSignIn($user->email, 'Verified with email code');
 
         return redirect()->intended(route('admin.dashboard'));
     }
@@ -196,9 +187,10 @@ class AdminAuthController extends Controller
     }
 
     /**
-     * Token login for the admin mobile app. Issues an expiring token scoped to "admin".
+     * Step 1 of the admin mobile sign-in: check the password and email a code.
+     * Returns a challenge, never a token.
      */
-    public function apiLogin(Request $request): JsonResponse
+    public function apiLogin(Request $request, AdminOtp $otp, AdminMobileChallenge $challenges): JsonResponse
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
@@ -212,17 +204,135 @@ class AdminAuthController extends Controller
             throw ValidationException::withMessages(['email' => 'These credentials do not match an administrator account.']);
         }
 
+        return $this->sendApiCode($request, $otp, $challenges, $user, $credentials['device_name']);
+    }
+
+    /**
+     * Step 2: check the emailed code, then issue an expiring token scoped to "admin".
+     */
+    public function apiVerifyOtp(Request $request, AdminOtp $otp, AdminMobileChallenge $challenges): JsonResponse
+    {
+        $data = $request->validate([
+            'challenge' => ['required', 'string', 'max:4096'],
+            'code' => ['required', 'string', 'max:20'],
+        ]);
+
+        $pending = $challenges->read($data['challenge']);
+
+        if (! $pending) {
+            return $this->apiSignInError('Your sign-in session ended. Please sign in again.', restart: true);
+        }
+
+        $code = preg_replace('/\D/', '', $data['code']);
+
+        if (strlen($code) !== 6) {
+            return $this->apiSignInError('Enter the 6-digit code from the email.');
+        }
+
+        [$result, $attemptsLeft] = $otp->verify($pending['otp_id'], $pending['user_id'], $code);
+
+        if ($result !== AdminOtp::VALID) {
+            return match ($result) {
+                AdminOtp::INVALID => $this->apiSignInError("That code is incorrect. {$attemptsLeft} ".($attemptsLeft === 1 ? 'attempt' : 'attempts').' left.'),
+                AdminOtp::LOCKED => $this->apiSignInError('Too many incorrect codes. Sign in again to get a new code.', restart: true),
+                AdminOtp::EXPIRED => $this->apiSignInError('That code has expired. Send a new code to continue.'),
+                default => $this->apiSignInError('That code is no longer valid. Send a new code to continue.'),
+            };
+        }
+
+        $user = $this->pendingApiAdmin($pending['user_id']);
+
+        if (! $user) {
+            return $this->apiSignInError('This account is not an administrator.', restart: true);
+        }
+
         $token = $user->createToken(
-            'admin-mobile:'.$credentials['device_name'],
+            'admin-mobile:'.$pending['device_name'],
             ['admin'],
             now()->addMinutes(config('admin.token_ttl_minutes'))
         );
+
+        $this->recordSignIn($user->email, 'Mobile app, verified with email code');
 
         return response()->json([
             'token' => $token->plainTextToken,
             'expires_at' => $token->accessToken->expires_at?->toIso8601String(),
             'name' => $user->name,
         ]);
+    }
+
+    public function apiResendOtp(Request $request, AdminOtp $otp, AdminMobileChallenge $challenges): JsonResponse
+    {
+        $data = $request->validate(['challenge' => ['required', 'string', 'max:4096']]);
+        $pending = $challenges->read($data['challenge']);
+
+        // A locked or superseded code must not be renewable without the password.
+        if (! $pending || ! $otp->canResend($pending['otp_id'], $pending['user_id'])) {
+            return $this->apiSignInError('Your sign-in session ended. Please sign in again.', restart: true);
+        }
+
+        $wait = $otp->resendWaitSeconds($pending['user_id']);
+
+        if ($wait > 0) {
+            return response()->json([
+                'message' => "Please wait {$wait} seconds before requesting another code.",
+                'resend_wait' => $wait,
+            ], 429);
+        }
+
+        $user = $this->pendingApiAdmin($pending['user_id']);
+
+        if (! $user) {
+            return $this->apiSignInError('This account is not an administrator.', restart: true);
+        }
+
+        return $this->sendApiCode($request, $otp, $challenges, $user, $pending['device_name'], $pending['expires'], 'A new code was sent.');
+    }
+
+    private function sendApiCode(Request $request, AdminOtp $otp, AdminMobileChallenge $challenges, User $user, string $deviceName, ?int $challengeExpires = null, string $message = 'We emailed you a 6-digit code.'): JsonResponse
+    {
+        try {
+            $otpId = $otp->issue($user, $request->ip());
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json(['message' => 'We could not send the sign-in code. Check the MAIL_ settings in admin/web/.env.'], 503);
+        }
+
+        return response()->json([
+            'message' => $message,
+            'challenge' => $challenges->create($user->id, $otpId, $deviceName, $challengeExpires),
+            'masked_email' => $this->maskEmail($user->email),
+            'expires_in' => max(1, (int) config('admin.otp.ttl_minutes')) * 60,
+            'resend_wait' => $otp->resendWaitSeconds($user->id),
+        ]);
+    }
+
+    private function pendingApiAdmin(int $userId): ?User
+    {
+        $user = User::query()->whereKey($userId)->whereNull('archived_at')->first();
+
+        return $user && EnsureAdmin::isAdmin($user->email) ? $user : null;
+    }
+
+    private function apiSignInError(string $message, bool $restart = false): JsonResponse
+    {
+        return response()->json(['message' => $message, 'restart' => $restart], 422);
+    }
+
+    private function recordSignIn(string $email, string $detail): void
+    {
+        if (Schema::hasTable('admin_audit_events')) {
+            DB::table('admin_audit_events')->insert([
+                'actor' => $email,
+                'action' => 'Admin Signed In',
+                'target' => $detail,
+                'severity' => 'info',
+                'metadata' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
     }
 
     public function apiLogout(Request $request): JsonResponse

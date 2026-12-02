@@ -10,7 +10,7 @@ Precedence: the owner's message in chat > this file > `AGENTS.md` > defaults.
 ## Working rules from the owner (always apply)
 
 1. **Edit only inside `admin/`.** Everything outside it (`/web`, `/mobile`, `/src`, root files including `AGENTS.md` and `HANDOFF.md`) is read-only. Read it for context, never change it. Record handoff notes in this file instead of `HANDOFF.md`.
-2. **Web admin only.** Work in `admin/web`. Don't change `admin/mobile` unless the owner asks.
+2. **Web leads, mobile follows** (owner, 2026-11-30). `admin/mobile` may have any feature `admin/web` has, and nothing it lacks. `admin/mobile/CLAUDE.md` holds the strict mobile rules and parity status; read it before mobile work.
 3. **Understand first, build only on "go".** Restate the instruction, ask about anything unclear, give a short recap, and wait for an explicit go or confirm. Answering a question is not permission to start.
 4. Ask in plain language. When offering options, show a small concrete example of each.
 5. Never touch the shared Supabase data (migrations, writes, test data) without the owner's OK. Test on local SQLite or Postgres instead.
@@ -58,7 +58,7 @@ Supabase `subscriptions` has only: `id, user_id, plan, stripe_customer_id, strip
 - ★ `app/Admin/PurchaseReceipt.php` + `AdminReceiptController` + `views/admin/receipt.blade.php`: printable receipt. Response is `Cache-Control: no-store`. Stripe errors are logged by exception class only.
 - ★ `app/Admin/SubscriptionStats.php`: sales summary. ★ `app/Admin/AdminPreferences.php`: JSON in `system_controls` key `admin.preferences.{user_id}`.
 - ★ `app/Http/Controllers/Admin/AdminTableController.php`: validates query params, returns JSON.
-- `AdminDashboardController::overview()` returns the **full legacy payload used by `admin/mobile`. Don't change its shape.** The web dashboard uses `summary()` instead.
+- `AdminDashboardController::overview()` returns the **full legacy payload. Don't change its shape.** Since 2026-11-30 both the web dashboard and `admin/mobile` use `summary()` and `/admin/api/tables/*` instead.
 - `dashboard.blade.php` (root of `admin/web`): the single-page console.
   - Tabs: dashboard, users, purchases, sessions, recovery, audit, status, personalize.
   - Theme is set by `data-theme` / `data-accent` / `data-density` on `<html>`.
@@ -67,11 +67,21 @@ Supabase `subscriptions` has only: `id, user_id, plan, stripe_customer_id, strip
 - ★ Views: `resources/views/admin/otp.blade.php`, `resources/views/admin/emails/otp.blade.php`.
 - ★ Migrations: `2026_11_25_000001_create_admin_login_otps_table.php`, `2026_11_25_000002_move_admin_account_to_gmail.php` (reversible, skips if the target email exists).
 
+## Git state (2026-11-26)
+
+- Admin work lives on `admin_web` (pushed, `8054ff4e`). It includes GitHub's `admin-mobile` (team work up to 2026-11-24, which had been force-pushed) merged in.
+- `/web` now requires `laravel/socialite` (Google OAuth). It is not installed locally until the owner runs `composer install` in `/web`. The admin panel works without it.
+- Before work: `git pull`. Don't commit `composer.lock` / `package-lock.json` churn without a matching `composer.json` / `package.json` change.
+
 ## Gotchas
 
 - PHP is **8.5** (see `bootstrap/php85-carbon-compat.php`). `vendor/` and `node_modules/` are junctions to `/web`. Never run `composer install/update` or `npm install` here.
 - Remote tools can't write `.env`. Give the owner the exact lines to paste.
 - Collaborators without the Gmail inbox can set `MAIL_MAILER=log` locally and read the code in `storage/logs/laravel.log`.
-- The admin mobile app (`POST /admin/api/login`) still signs in with password only. OTP is web-only for now.
-- `admin/web` has no Pest tests yet (AGENTS.md requires them). The next test work should cover OTP (valid, wrong, expired, locked, resend wait), table filtering, and preferences, on SQLite, never Supabase.
+- ★ Mobile sign-in (2026-11-30): `POST /admin/api/login` returns an encrypted 15-minute challenge (`app/Admin/AdminMobileChallenge.php`), never a token. `POST /admin/api/login/verify` trades challenge + code for the token; `POST /admin/api/login/resend` sends a new code. Older mobile builds can't sign in until updated.
+  - Verified: 12 Pest tests on SQLite; mobile screens driven in Expo web against a mock API; `tsc` clean; Android bundle builds. Not verified: a real Gmail code, or a physical phone.
+- ★ `/admin/api/token/*` (2026-11-30): device action, preferences (GET/POST), and receipt data (GET) for the mobile app. It skips CSRF for the mobile app, so `EnsureAdminToken` refuses web sessions there, even with a bearer header. Never add a session-usable route to that group. The web routes keep CSRF.
+- Device actions: **Revoke** deletes every token of the device's owner, not just that device's. **Lock** and **Recover** only change the admin status; as of 2026-11-30 no `/web` code reads `admin_device_states`, so a locked device still works. The web's "Review device" button on Lost Device Recovery has no click handler.
+- `admin/web/tests` (Pest, run `php vendor/bin/pest` from `admin/web`) refuses any database but in-memory SQLite. It covers mobile OTP, the web OTP happy path, the summary, and the tables (rows, filters, search, value lists, access denial) through a mobile token, device actions, preferences, and the receipt data (no-card cases only). Still untested: web OTP failures, a real Stripe card lookup. Running it rewrites the tracked `vendor/pestphp/pest/.temp/test-run-history`; restore that file afterward.
+- As of 2026-11-30 `admin/web/vendor` is a real, Git-tracked folder on the owner's PC, not a junction (`node_modules` still is). `/web/vendor` lacks Pest and Pint, so run those from `admin/web`.
 - `notifications.blade.php` / `settings.blade.php` still use the legacy `public/admin-assets/admin.css` and don't follow the theme.

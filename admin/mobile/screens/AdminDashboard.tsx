@@ -1,55 +1,130 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
-import { AdminOverview, getAdminApiBaseUrl, getOverview, isUnauthorized, logout } from '../api/client';
-import { ThemeProvider, ThemeTokens, useTheme } from '../theme/ThemeContext';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AdminSummary, getTablePage } from '../api/client';
+import { Badge, Field, formatNumber, LoadError, OutlineButton, Panel, useUiStyles } from '../components/ui';
+import { useAdminData } from '../hooks/useAdminData';
+import { ThemeTokens, useTheme } from '../theme/ThemeContext';
 
-function DashboardContent({ onSignedOut }: { onSignedOut: () => void }) {
-  const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-  const [overview, setOverview] = useState<AdminOverview | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [message, setMessage] = useState('');
-  const loadingRef = useRef<Promise<void> | null>(null);
-  const load = useCallback(async () => {
-    if (loadingRef.current) return loadingRef.current;
+const PREVIEW_ROWS = 5;
 
-    const request = (async () => {
-      try {
-        const response = await getOverview();
-        setOverview(response.data);
-        setMessage('');
-      } catch (error) {
-        if (isUnauthorized(error)) {
-          // Expired, revoked, or non-admin token: return to sign-in.
-          await logout().catch(() => undefined);
-          onSignedOut();
-          return;
-        }
-        // Keep the last successful payload visible during a transient timeout.
-        setMessage(`Admin server unavailable: ${getAdminApiBaseUrl()}`);
-      } finally {
-        loadingRef.current = null;
-      }
-    })();
+type Props = {
+  summary: AdminSummary | null;
+  summaryError: string;
+  reloadSummary: () => Promise<void>;
+  onSignedOut: () => void;
+  onOpen: (tab: 'users' | 'sessions' | 'recovery' | 'audit' | 'status') => void;
+};
 
-    loadingRef.current = request;
-    return request;
-  }, [onSignedOut]);
-  const signOut = async () => { await logout().catch(() => undefined); onSignedOut(); };
-  useEffect(() => { load(); }, [load]);
-  const onRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
-  const devices = overview?.devices ?? [];
-  const compromisedDevices = devices.filter((device) => !['active', 'recovered'].includes(device.state));
-  return <SafeAreaView style={styles.safeArea}><ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.accent} />}>
-    <View style={styles.header}><View><Text style={styles.eyebrow}>SECURETHREATSHIELD / ADMIN</Text><Text style={styles.title}>Admin Dashboard</Text></View><View style={styles.livePill}><View style={styles.liveDot} /><Text style={styles.liveText}>{(overview?.metrics.health ?? 'CONNECTING').toUpperCase()}</Text></View></View>
-    <View style={styles.metricsRow}><View style={styles.metric}><Text style={styles.metricLabel}>USERS</Text><Text style={styles.metricValue}>{overview?.metrics.users ?? '—'}</Text></View><View style={styles.metric}><Text style={styles.metricLabel}>SESSIONS</Text><Text style={styles.metricValue}>{overview?.metrics.sessions ?? '—'}</Text></View><View style={styles.metric}><Text style={styles.metricLabel}>DEVICES</Text><Text style={styles.metricValue}>{overview?.metrics.devices ?? '—'}</Text></View></View>
-    <View style={styles.alertSection}><View style={styles.sectionHeading}><View><Text style={styles.sectionTitle}>CURRENT COMPROMISE ALERTS</Text><Text style={styles.sectionHint}>Live device records requiring admin attention</Text></View><Text style={styles.count}>{compromisedDevices.length}</Text></View>{compromisedDevices.length ? compromisedDevices.map((device) => <View key={device.id} style={styles.alertCard}><View style={styles.alertHeader}><Text style={styles.alertDevice}>{device.name}</Text><Text style={styles.alertStatus}>{device.status}</Text></View><Text style={styles.alertOwner}>{device.owner}</Text><Text style={styles.alertMeta}>{device.location}</Text></View>) : <View style={styles.alertEmpty}><Text style={styles.emptyTitle}>No compromised devices reported</Text><Text style={styles.emptyHint}>This status is based on the latest system database response.</Text></View>}</View>{!!message && devices.length > 0 && <Text style={styles.message}>{message}</Text>}
-    <Pressable style={styles.signOut} onPress={signOut} accessibilityRole="button"><Text style={styles.signOutText}>Sign out</Text></Pressable>
-  </ScrollView></SafeAreaView>;
+function Kpi({ label, value, meta, onPress }: { label: string; value: string; meta: string; onPress?: () => void }) {
+  const styles = useDashboardStyles();
+  const ui = useUiStyles();
+  return <Pressable style={styles.kpi} onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}>
+    <Text style={ui.muted}>{label}</Text>
+    <Text style={styles.kpiValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    <Text style={ui.muted}>{meta}</Text>
+  </Pressable>;
 }
 
-export default function AdminDashboard({ onSignedOut }: { onSignedOut: () => void }) { return <ThemeProvider><DashboardContent onSignedOut={onSignedOut} /></ThemeProvider>; }
+function Sales({ sales }: { sales: AdminSummary['subscriptions'] }) {
+  const styles = useDashboardStyles();
+  const ui = useUiStyles();
+  return <Panel title="Subscription Sales" hint="Active subscribers and estimated monthly revenue for each subscription tier">
+    <Field label="Est. monthly revenue" value={sales.totals.revenue} />
+    {sales.tiers.map((tier) => <View key={tier.key} style={ui.row}>
+      <View style={ui.rowBetween}><Text style={ui.strong}>{tier.label}</Text><Text style={ui.muted}>{tier.price}</Text></View>
+      <View style={styles.shareTrack}><View style={[styles.shareFill, { width: `${Math.min(100, Number(tier.share))}%` }]} /></View>
+      <Field label="Active Subscribers" value={formatNumber(tier.subscribers)} />
+      <Field label="Share of Users" value={`${Number(tier.share).toFixed(1)}%`} />
+      <Field label="On Trial" value={tier.key === 'free' ? '—' : formatNumber(tier.trialing)} />
+      <Field label="Est. Monthly Revenue" value={tier.revenue} />
+    </View>)}
+    <View style={ui.row}>
+      <Text style={ui.strong}>Total</Text>
+      <Field label="Active Subscribers" value={formatNumber(sales.totals.subscribers)} />
+      <Field label="Paying" value={formatNumber(sales.totals.paid_subscribers)} />
+      <Field label="Est. Monthly Revenue" value={sales.totals.revenue} />
+    </View>
+    <View style={ui.row}>
+      <Text style={ui.subTitle} accessibilityRole="header">Monthly Sales</Text>
+      <Text style={ui.muted}>Paid subscriptions active during each month, new subscriptions, and estimated revenue</Text>
+    </View>
+    {sales.monthly.map((month) => <View key={month.month} style={ui.row}>
+      <View style={ui.rowBetween}><Text style={ui.strong}>{month.month}</Text><Text style={ui.fieldValue}>{month.revenue}</Text></View>
+      {sales.paid_tiers.map((tier) => <Field key={tier.key} label={tier.label} value={formatNumber(month.tiers[tier.key])} />)}
+      <Field label="New Subscriptions" value={formatNumber(month.new)} />
+    </View>)}
+    <Text style={ui.muted}>{sales.note}</Text>
+  </Panel>;
+}
+
+export default function AdminDashboard({ summary, summaryError, reloadSummary, onSignedOut, onOpen }: Props) {
+  const theme = useTheme();
+  const styles = useDashboardStyles();
+  const ui = useUiStyles();
+  const fetchDevices = useCallback(() => getTablePage('devices'), []);
+  const fetchAudit = useCallback(() => getTablePage('audit'), []);
+  const devices = useAdminData(fetchDevices, onSignedOut);
+  const audit = useAdminData(fetchAudit, onSignedOut);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const reloadAll = async () => {
+    setRefreshing(true);
+    await Promise.all([reloadSummary(), devices.reload(), audit.reload()]);
+    setRefreshing(false);
+  };
+
+  const metrics = summary?.metrics;
+  const metric = (value?: number) => (metrics ? formatNumber(value) : '—');
+
+  return <ScrollView contentContainerStyle={ui.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={reloadAll} tintColor={theme.colors.text} />}>
+    {!!summaryError && <LoadError message={summaryError} onRetry={reloadAll} />}
+    <View style={styles.kpis}>
+      <Kpi label="Total / Active Users" value={metric(metrics?.users)} meta="From registered accounts" onPress={() => onOpen('users')} />
+      <Kpi label="Active Sessions" value={metric(metrics?.sessions)} meta="Last 24 hours" onPress={() => onOpen('sessions')} />
+      <Kpi label="Pending Lost Devices" value={metric(metrics?.devices)} meta="Requires immediate action" onPress={() => onOpen('recovery')} />
+      <Kpi label="System Health" value={metrics?.health ?? '—'} meta="Live platform health" onPress={() => onOpen('status')} />
+    </View>
+
+    {summary ? <Sales sales={summary.subscriptions} />
+      : !summaryError && <Panel title="Subscription Sales"><Text style={ui.muted}>Loading subscription sales…</Text></Panel>}
+
+    <Panel title="Active Lost Device Queue" hint="Reported devices requiring security action">
+      {devices.data?.rows.slice(0, PREVIEW_ROWS).map((device) => <View key={device.id} style={ui.row}>
+        <View style={ui.rowBetween}><Text style={ui.strong}>{device.name}</Text><Badge label={device.status} /></View>
+        <Text style={ui.muted}>{device.owner}</Text>
+        <Text style={ui.mono}>{device.ip}</Text>
+        <Text style={ui.muted}>{device.location}</Text>
+      </View>)}
+      {devices.data?.total === 0 && <Text style={ui.muted}>No devices require action.</Text>}
+      {!devices.data && !devices.error && <Text style={ui.muted}>Loading devices…</Text>}
+      {!!devices.error && <LoadError message={devices.error} onRetry={devices.reload} />}
+      <OutlineButton label="View queue" onPress={() => onOpen('recovery')} />
+    </Panel>
+
+    <Panel title="Recent Security Audit" hint="Latest authentication and administrative events">
+      {audit.data?.rows.slice(0, PREVIEW_ROWS).map((row, index) => <View key={`${row.time}-${index}`} style={ui.row}>
+        <View style={ui.rowBetween}><Text style={ui.strong}>{row.action}</Text><Badge label={row.severity === 'warning' ? 'Action Required' : row.severity} /></View>
+        <Text style={ui.muted}>{row.actor}</Text>
+        <Text style={ui.muted}>{row.target || '—'}</Text>
+        <Text style={ui.mono}>{row.time || '—'}</Text>
+      </View>)}
+      {audit.data?.total === 0 && <Text style={ui.muted}>No audit events recorded yet.</Text>}
+      {!audit.data && !audit.error && <Text style={ui.muted}>Loading audit events…</Text>}
+      {!!audit.error && <LoadError message={audit.error} onRetry={audit.reload} />}
+      <OutlineButton label="View Full Audit Log" onPress={() => onOpen('audit')} />
+    </Panel>
+  </ScrollView>;
+}
+
+function useDashboardStyles() {
+  const theme = useTheme();
+  return useMemo(() => createStyles(theme), [theme]);
+}
 
 const createStyles = (theme: ThemeTokens) => StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: theme.colors.background }, content: { padding: theme.spacing.lg, paddingBottom: 32 }, header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: theme.spacing.lg, borderBottomWidth: 1, borderBottomColor: theme.colors.border }, eyebrow: { color: theme.colors.textMuted, fontSize: 11, fontWeight: '600', letterSpacing: 1 }, title: { color: theme.colors.text, fontSize: 25, fontWeight: '700', marginTop: 5 }, livePill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 8 }, liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: theme.colors.accent }, liveText: { color: theme.colors.text, fontSize: 10, fontWeight: '700', letterSpacing: .7 }, metricsRow: { flexDirection: 'row', gap: 8, marginVertical: 18 }, metric: { flex: 1, backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.card, padding: 13 }, metricLabel: { color: theme.colors.textMuted, fontSize: 10, fontWeight: '600', letterSpacing: .8 }, metricValue: { color: theme.colors.text, fontSize: 22, fontWeight: '700', marginTop: 7 }, sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }, sectionTitle: { color: theme.colors.text, fontSize: 12, fontWeight: '700', letterSpacing: .9 }, sectionHint: { color: theme.colors.textMuted, fontSize: 12, marginTop: 4 }, count: { color: theme.colors.accent, fontSize: 13, fontWeight: '700' }, deviceCard: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 13, padding: 14 }, deviceHeading: { flexDirection: 'row', alignItems: 'center' }, deviceIcon: { width: 38, height: 38, borderRadius: 10, backgroundColor: '#273454', alignItems: 'center', justifyContent: 'center' }, deviceIconText: { color: theme.colors.accent, fontSize: 19 }, deviceCopy: { flex: 1, marginLeft: 10 }, deviceName: { color: theme.colors.text, fontSize: 14, fontWeight: '700' }, deviceOwner: { color: theme.colors.textMuted, fontSize: 12, marginTop: 3 }, status: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase' }, statusGood: { color: '#54d58b' }, statusWarn: { color: '#ffb454' }, deviceMeta: { color: theme.colors.textMuted, fontSize: 11, marginTop: 12, marginBottom: 12 }, deviceActions: { flexDirection: 'row', gap: 7 }, empty: { borderColor: theme.colors.border, borderWidth: 1, borderRadius: 12, padding: 22, alignItems: 'center' }, emptyTitle: { color: theme.colors.text, fontSize: 14, fontWeight: '600' }, emptyHint: { color: theme.colors.textMuted, fontSize: 12, marginTop: 6, textAlign: 'center' }, alertSection: { marginTop: 22 }, alertCard: { backgroundColor: '#2b1d27', borderColor: '#8b4b61', borderWidth: 1, borderRadius: 12, padding: 14, marginBottom: 8 }, alertHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, alertDevice: { color: theme.colors.text, fontSize: 14, fontWeight: '700', flex: 1 }, alertStatus: { color: '#ffb454', fontSize: 10, fontWeight: '800', textTransform: 'uppercase' }, alertOwner: { color: theme.colors.textMuted, fontSize: 12, marginTop: 5 }, alertMeta: { color: theme.colors.textMuted, fontSize: 11, marginTop: 4 }, alertEmpty: { borderColor: theme.colors.border, borderWidth: 1, borderRadius: 12, padding: 18, alignItems: 'center' }, message: { color: theme.colors.textMuted, fontSize: 12, textAlign: 'center', marginTop: 12 }, signOut: { minHeight: 44, marginTop: 24, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.control, alignItems: 'center', justifyContent: 'center' }, signOutText: { color: theme.colors.textMuted, fontSize: 13, fontWeight: '500' },
+  kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  kpi: { flexGrow: 1, flexBasis: '45%', backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.card, padding: theme.spacing.lg, gap: theme.spacing.xs },
+  kpiValue: { color: theme.colors.text, fontSize: 22, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  shareTrack: { height: 4, borderRadius: theme.radius.control, backgroundColor: theme.colors.border, overflow: 'hidden' },
+  shareFill: { height: 4, backgroundColor: theme.colors.primary },
 });
