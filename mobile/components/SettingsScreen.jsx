@@ -34,13 +34,8 @@ export default function SettingsScreen({ user, onLoginPress, onLogout }) {
   const [autoLockTimer, setAutoLockTimer] = useState('5 minutes');
 
   const getInitials = (name) => {
-    if (!name) return 'U';
-    return name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('');
+    const first = name?.trim()[0];
+    return first ? first.toUpperCase() : 'U';
   };
 
   const handleCycleAutoLock = () => {

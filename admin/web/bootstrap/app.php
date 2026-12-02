@@ -36,9 +36,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Allow it to read and submit the admin API requests.
         $middleware->append(HandleCors::class);
 
-        // The admin mobile app logs in with credentials and receives a bearer
-        // token; it has no session, so it cannot send a CSRF token.
-        $middleware->validateCsrfTokens(except: ['admin/api/login', 'admin/api/logout']);
+        // The admin mobile app signs in with a password, then an emailed code,
+        // and receives a bearer token; it has no session, so it cannot send a CSRF token.
+        // admin/api/token/* is safe to exempt: EnsureAdminToken refuses web sessions there.
+        $middleware->validateCsrfTokens(except: ['admin/api/login', 'admin/api/login/verify', 'admin/api/login/resend', 'admin/api/logout', 'admin/api/token/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

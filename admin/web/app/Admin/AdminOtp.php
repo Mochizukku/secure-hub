@@ -132,6 +132,18 @@ class AdminOtp
         return max(0, (int) ceil(now()->diffInSeconds($availableAt, false)));
     }
 
+    /**
+     * Whether this is the user's newest code and it was not locked by wrong attempts.
+     */
+    public function canResend(int $otpId, int $userId): bool
+    {
+        $latest = DB::table('admin_login_otps')->where('user_id', $userId)->orderByDesc('id')->first();
+
+        return $latest
+            && (int) $latest->id === $otpId
+            && (int) $latest->attempts < max(1, (int) config('admin.otp.max_attempts'));
+    }
+
     public function expiresAt(int $otpId): ?Carbon
     {
         $value = DB::table('admin_login_otps')->where('id', $otpId)->value('expires_at');

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { StatusBar, StyleSheet, View } from 'react-native';
 import { loadStoredToken } from './api/client';
-import AdminDashboard from './screens/AdminDashboard';
 import AdminLogin from './screens/AdminLogin';
+import AdminShell from './screens/AdminShell';
 import { THEME } from './theme/ThemeContext';
 
 export default function App() {
@@ -16,7 +16,7 @@ export default function App() {
   return (
     <View style={styles.root}>
       <StatusBar barStyle="light-content" />
-      {signedIn === true && <AdminDashboard onSignedOut={() => setSignedIn(false)} />}
+      {signedIn === true && <AdminShell onSignedOut={() => setSignedIn(false)} />}
       {signedIn === false && <AdminLogin onSignedIn={() => setSignedIn(true)} />}
     </View>
   );

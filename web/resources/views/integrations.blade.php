@@ -422,6 +422,7 @@
                         <button type="button" id="copySecretKeyBtn"
                             data-copy-value=""
                             data-copy-msg="One-time secret key copied to clipboard."
+                            data-copied-label="✓ Copied"
                             onclick="copyFromButton(this)"
                             class="bg-[#4063D7] hover:bg-[#4063D7]/90 text-white text-xs font-medium py-2 px-3 rounded-md border border-gray-700/50 transition-colors focus:outline-none focus:ring-2 focus:ring-[#00BBFF] cursor-pointer">
                             Copy Secret
@@ -575,7 +576,9 @@ function openSecretModal(app) {
     const curlCmd = `curl -X POST "${apiEndpoint}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"secret_key":"${secret}","credential_username":"user@example.com"}'`;
 
     document.getElementById('createdSecretKey').value = secret;
-    document.getElementById('copySecretKeyBtn').dataset.copyValue = secret;
+    const copySecretBtn = document.getElementById('copySecretKeyBtn');
+    copySecretBtn.dataset.copyValue = secret;
+    copySecretBtn.textContent = 'Copy Secret';
 
     document.getElementById('createdGateUrl').value = gateUrl;
     document.getElementById('copyCreatedGateBtn').dataset.copyValue = gateUrl;
@@ -769,7 +772,10 @@ function copyFromButton(button) {
     const value = button.dataset.copyValue ?? '';
     const msg = button.dataset.copyMsg ?? 'Copied!';
     navigator.clipboard.writeText(value)
-        .then(() => setFlash('success', msg))
+        .then(() => {
+            if (button.dataset.copiedLabel) button.textContent = button.dataset.copiedLabel;
+            setFlash('success', msg);
+        })
         .catch(() => setFlash('error', 'Could not copy to clipboard.'));
 }
 

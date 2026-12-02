@@ -51,6 +51,7 @@
                 @endforeach
                 <div class="nav-divider" role="separator"></div>
                 <button type="button" data-tab="personalize" class="admin-nav-item"><span class="nav-icon">◐</span><span>Theme &amp; Personalization</span></button>
+                <a href="{{ config('admin.mautic_url') }}" target="_blank" rel="noopener" class="admin-nav-item" title="Opens Mautic in a new tab"><span class="nav-icon">✉</span><span>Marketing (Mautic) ↗</span></a>
             </nav>
 
             <div class="mt-auto p-5 border-t border-border">

@@ -38,6 +38,11 @@
         </div>
 
         <div class="relative flex items-center gap-3">
+            @php($currentPlan = Auth::user()->currentPlan())
+            <a href="{{ route('subscription') }}" id="current-plan-badge" title="Current subscription plan"
+               class="px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors {{ $currentPlan === 'free' ? 'text-slate-300 border-gray-700/50 hover:text-white' : 'text-white bg-[#4063D7]/20 border-[#4063D7]/40 hover:bg-[#4063D7]/30' }}">
+                {{ config("stripe.plans.{$currentPlan}.label", ucfirst($currentPlan)) }}
+            </a>
             <button type="button" id="profile-trigger" aria-label="Open profile" aria-expanded="false"
                 class="w-8 h-8 rounded-md bg-[#4063D7] hover:bg-[#4063D7]/90 text-white text-xs font-semibold flex items-center justify-center border border-gray-700/50 transition-colors focus:outline-none focus:ring-2 focus:ring-[#00BBFF] cursor-pointer">
                 {{ Auth::user()->initials() }}

@@ -22,7 +22,7 @@ return [
     | be entered before the session is created.
     */
     'otp' => [
-        'ttl_minutes' => (int) env('ADMIN_OTP_TTL_MINUTES', 5),
+        'ttl_minutes' => (int) env('ADMIN_OTP_TTL_MINUTES', 30),
         'max_attempts' => (int) env('ADMIN_OTP_MAX_ATTEMPTS', 5),
         'resend_cooldown_seconds' => (int) env('ADMIN_OTP_RESEND_SECONDS', 60),
     ],
@@ -45,6 +45,9 @@ return [
     // Stripe secret key (same as /web STRIPE_SECRET). Used only to read the card
     // brand, last 4 digits and expiry for printable purchase receipts.
     'stripe_secret' => (string) env('STRIPE_SECRET', ''),
+
+    // Address of the separate Mautic install (see /mautic), linked from the sidebar.
+    'mautic_url' => rtrim((string) env('MAUTIC_URL', 'http://127.0.0.1:8002'), '/'),
 
     // Rows per page for every server-side admin table.
     'per_page' => 20,
