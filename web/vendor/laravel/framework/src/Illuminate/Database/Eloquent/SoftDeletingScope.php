@@ -25,7 +25,7 @@ class SoftDeletingScope implements Scope
      */
     public function apply(Builder $builder, Model $model)
     {
-        $builder->whereNull($builder->qualifyColumn($model->getQualifiedDeletedAtColumn()));
+        $builder->whereNull($model->getQualifiedDeletedAtColumn());
     }
 
     /**
@@ -58,7 +58,7 @@ class SoftDeletingScope implements Scope
     protected function getDeletedAtColumn(Builder $builder)
     {
         if ((array) $builder->getQuery()->joins !== []) {
-            return $builder->qualifyColumn($builder->getModel()->getQualifiedDeletedAtColumn());
+            return $builder->getModel()->getQualifiedDeletedAtColumn();
         }
 
         return $builder->getModel()->getDeletedAtColumn();
@@ -75,7 +75,7 @@ class SoftDeletingScope implements Scope
         $builder->macro('restore', function (Builder $builder) {
             $builder->withTrashed();
 
-            return $builder->update([$this->getDeletedAtColumn($builder) => null]);
+            return $builder->update([$builder->getModel()->getDeletedAtColumn() => null]);
         });
     }
 
@@ -142,7 +142,7 @@ class SoftDeletingScope implements Scope
             $model = $builder->getModel();
 
             $builder->withoutGlobalScope($this)->whereNull(
-                $builder->qualifyColumn($model->getQualifiedDeletedAtColumn())
+                $model->getQualifiedDeletedAtColumn()
             );
 
             return $builder;
@@ -161,7 +161,7 @@ class SoftDeletingScope implements Scope
             $model = $builder->getModel();
 
             $builder->withoutGlobalScope($this)->whereNotNull(
-                $builder->qualifyColumn($model->getQualifiedDeletedAtColumn())
+                $model->getQualifiedDeletedAtColumn()
             );
 
             return $builder;

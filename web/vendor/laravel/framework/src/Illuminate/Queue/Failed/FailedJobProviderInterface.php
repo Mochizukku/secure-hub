@@ -19,14 +19,14 @@ interface FailedJobProviderInterface
      * Get the IDs of all of the failed jobs.
      *
      * @param  string|null  $queue
-     * @return list<string|int>
+     * @return array
      */
     public function ids($queue = null);
 
     /**
      * Get a list of all of the failed jobs.
      *
-     * @return list<object>
+     * @return array
      */
     public function all();
 

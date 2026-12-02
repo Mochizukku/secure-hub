@@ -70,7 +70,7 @@ class DatabaseUuidFailedJobProvider implements CountableFailedJobProvider, Faile
      * Get the IDs of all of the failed jobs.
      *
      * @param  string|null  $queue
-     * @return list<string|int>
+     * @return array
      */
     public function ids($queue = null)
     {
@@ -84,7 +84,7 @@ class DatabaseUuidFailedJobProvider implements CountableFailedJobProvider, Faile
     /**
      * Get a list of all of the failed jobs.
      *
-     * @return list<object>
+     * @return array
      */
     public function all()
     {
@@ -124,18 +124,15 @@ class DatabaseUuidFailedJobProvider implements CountableFailedJobProvider, Faile
     }
 
     /**
-     * Flush the failed jobs from storage.
+     * Flush all of the failed jobs from storage.
      *
      * @param  int|null  $hours
-     * @param  string|null  $queue
      * @return void
      */
-    public function flush($hours = null, $queue = null)
+    public function flush($hours = null)
     {
         $this->getTable()->when($hours, function ($query, $hours) {
             $query->where('failed_at', '<=', Date::now()->subHours($hours));
-        })->when(! is_null($queue), function ($query) use ($queue) {
-            $query->where('queue', $queue);
         })->delete();
     }
 

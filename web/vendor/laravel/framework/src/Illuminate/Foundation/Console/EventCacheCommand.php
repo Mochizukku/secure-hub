@@ -32,7 +32,7 @@ class EventCacheCommand extends Command
     {
         $this->callSilent('event:clear');
 
-        $this->laravel->make('files')->replace(
+        file_put_contents(
             $this->laravel->getCachedEventsPath(),
             '<?php return '.var_export($this->getEvents(), true).';'
         );

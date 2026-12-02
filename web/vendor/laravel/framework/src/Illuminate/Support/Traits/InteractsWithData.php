@@ -9,9 +9,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Number;
 use Illuminate\Support\Stringable;
-use Ramsey\Uuid\Uuid;
 use stdClass;
-use Symfony\Component\Uid\Ulid;
 
 use function Illuminate\Support\enum_value;
 
@@ -247,98 +245,61 @@ trait InteractsWithData
      *
      * @param  string  $key
      * @param  mixed  $default
-     * @param  bool  $strict
      * @return \Illuminate\Support\Stringable
      */
-    public function str($key, $default = null, $strict = false)
+    public function str($key, $default = null)
     {
-        return $this->string($key, $default, $strict);
+        return $this->string($key, $default);
     }
 
     /**
      * Retrieve data from the instance as a Stringable instance.
      *
-     * When strict, values that are not strings, numbers, or Stringable objects return the default.
-     *
      * @param  string  $key
      * @param  mixed  $default
-     * @param  bool  $strict
      * @return \Illuminate\Support\Stringable
      */
-    public function string($key, $default = null, $strict = false)
+    public function string($key, $default = null)
     {
-        $value = $this->data($key, $default);
-
-        if ($strict && ! is_string($value) && ! is_int($value) && ! is_float($value) && ! $value instanceof \Stringable) {
-            $value = value($default);
-        }
-
-        return new Stringable($value);
+        return new Stringable($this->data($key, $default));
     }
 
     /**
      * Retrieve data as a boolean value.
      *
      * Returns true when value is "1", "true", "on", and "yes". Otherwise, returns false.
-     * When strict, values other than "1", "true", "on", "yes", "0", "false", "off", and "no" return the default.
      *
      * @param  string|null  $key
      * @param  bool  $default
-     * @param  bool  $strict
      * @return bool
      */
-    public function boolean($key = null, $default = false, $strict = false)
+    public function boolean($key = null, $default = false)
     {
-        if ($strict) {
-            return $this->isNotFilled($key)
-                ? value($default)
-                : filter_var($this->data($key), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? value($default);
-        }
-
         return filter_var($this->data($key, $default), FILTER_VALIDATE_BOOLEAN);
     }
 
     /**
      * Retrieve data as an integer value.
      *
-     * When strict, values that are not valid integers return the default.
-     *
      * @param  string  $key
      * @param  int  $default
-     * @param  bool  $strict
      * @return int
      */
-    public function integer($key, $default = 0, $strict = false)
+    public function integer($key, $default = 0)
     {
-        $value = $this->data($key, $default);
-
-        // FILTER_VALIDATE_INT returns 1 for true, but false for false, so we need to check for a bool first
-        if ($strict && (is_bool($value) || filter_var($value, FILTER_VALIDATE_INT) === false)) {
-            return value($default);
-        }
-
-        return (int) $value;
+        return (int) $this->data($key, $default);
     }
 
     /**
      * Retrieve data as a float value.
      *
-     * When strict, values that are not valid numbers return the default.
-     *
      * @param  string  $key
      * @param  float  $default
-     * @param  bool  $strict
      * @return float
      */
-    public function float($key, $default = 0.0, $strict = false)
+    public function float($key, $default = 0.0)
     {
-        $value = $this->data($key, $default);
-
-        if ($strict && (is_bool($value) || filter_var($value, FILTER_VALIDATE_FLOAT) === false)) {
-            return value($default);
-        }
-
-        return (float) $value;
+        return (float) $this->data($key, $default);
     }
 
     /**
@@ -352,13 +313,7 @@ trait InteractsWithData
      */
     public function clamp($key, $min, $max, $default = 0)
     {
-        $value = $this->data($key, $default);
-
-        if (! is_numeric($value)) {
-            $value = $default;
-        }
-
-        return Number::clamp($value, $min, $max);
+        return Number::clamp($this->data($key, $default), $min, $max);
     }
 
     /**
@@ -408,40 +363,6 @@ trait InteractsWithData
         $unit = $unit instanceof Unit ? $unit : Unit::fromName($unit);
 
         return CarbonInterval::fromString(number_format((float) $value, 10, '.', '').' '.$unit->name);
-    }
-
-    /**
-     * Retrieve data from the instance as a UUID instance.
-     *
-     * @param  string  $key
-     * @return \Ramsey\Uuid\UuidInterface|null
-     *
-     * @throws \Ramsey\Uuid\Exception\InvalidUuidStringException
-     */
-    public function uuid($key)
-    {
-        if ($this->isNotFilled($key)) {
-            return null;
-        }
-
-        return Uuid::fromString($this->data($key));
-    }
-
-    /**
-     * Retrieve data from the instance as a ULID instance.
-     *
-     * @param  string  $key
-     * @return \Symfony\Component\Uid\Ulid|null
-     *
-     * @throws \InvalidArgumentException
-     */
-    public function ulid($key)
-    {
-        if ($this->isNotFilled($key)) {
-            return null;
-        }
-
-        return new Ulid($this->data($key));
     }
 
     /**
@@ -504,9 +425,7 @@ trait InteractsWithData
      */
     public function array($key = null)
     {
-        $value = is_array($key) ? $this->only($key) : $this->data($key);
-
-        return is_object($value) ? Arr::from($value) : (array) $value;
+        return (array) (is_array($key) ? $this->only($key) : $this->data($key));
     }
 
     /**

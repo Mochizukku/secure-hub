@@ -4,7 +4,6 @@ namespace Illuminate\Testing\Concerns;
 
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\ParallelTesting;
-use UnexpectedValueException;
 
 trait TestViews
 {
@@ -24,7 +23,7 @@ trait TestViews
     {
         ParallelTesting::setUpProcess(function () {
             if ($path = $this->parallelSafeCompiledViewPath()) {
-                File::makeDirectory($path, 0755, true, true);
+                File::ensureDirectoryExists($path);
             }
         });
 
@@ -36,11 +35,7 @@ trait TestViews
 
         ParallelTesting::tearDownProcess(function () {
             if ($path = $this->parallelSafeCompiledViewPath()) {
-                try {
-                    File::deleteDirectory($path);
-                } catch (UnexpectedValueException) {
-                    // A concurrent parallel run removed the directory first, which is the state we want...
-                }
+                File::deleteDirectory($path);
             }
         });
     }

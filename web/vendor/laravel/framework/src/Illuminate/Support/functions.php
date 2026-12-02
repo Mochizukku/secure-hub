@@ -92,7 +92,7 @@ if (! function_exists('Illuminate\Support\seconds')) {
      */
     function seconds(int|float $seconds): CarbonInterval
     {
-        return CarbonInterval::make($seconds, 'seconds');
+        return CarbonInterval::seconds($seconds);
     }
 }
 
@@ -102,7 +102,7 @@ if (! function_exists('Illuminate\Support\minutes')) {
      */
     function minutes(int|float $minutes): CarbonInterval
     {
-        return CarbonInterval::make($minutes, 'minutes');
+        return CarbonInterval::minutes($minutes);
     }
 }
 
@@ -112,7 +112,7 @@ if (! function_exists('Illuminate\Support\hours')) {
      */
     function hours(int|float $hours): CarbonInterval
     {
-        return CarbonInterval::make($hours, 'hours');
+        return CarbonInterval::hours($hours);
     }
 }
 
@@ -122,7 +122,7 @@ if (! function_exists('Illuminate\Support\days')) {
      */
     function days(int|float $days): CarbonInterval
     {
-        return CarbonInterval::make($days, 'days');
+        return CarbonInterval::days($days);
     }
 }
 

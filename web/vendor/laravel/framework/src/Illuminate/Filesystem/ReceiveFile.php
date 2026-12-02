@@ -44,6 +44,6 @@ class ReceiveFile
      */
     protected function hasValidSignature(Request $request): bool
     {
-        return filter_var($request->query('upload', false), FILTER_VALIDATE_BOOLEAN) && $request->hasValidRelativeSignature();
+        return $request->boolean('upload') && $request->hasValidRelativeSignature();
     }
 }

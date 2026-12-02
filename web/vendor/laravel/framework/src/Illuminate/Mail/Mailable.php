@@ -42,7 +42,7 @@ class Mailable implements MailableContract, Renderable
     /**
      * The locale of the message.
      *
-     * @var string|null
+     * @var string
      */
     public $locale;
 
@@ -91,28 +91,28 @@ class Mailable implements MailableContract, Renderable
     /**
      * The Markdown template for the message (if applicable).
      *
-     * @var string|null
+     * @var string
      */
     public $markdown;
 
     /**
      * The HTML to use for the message.
      *
-     * @var string|null
+     * @var string
      */
     protected $html;
 
     /**
      * The view to use for the message.
      *
-     * @var string|null
+     * @var string
      */
     public $view;
 
     /**
      * The plain text view to use for the message.
      *
-     * @var string|null
+     * @var string
      */
     public $textView;
 
@@ -596,7 +596,7 @@ class Mailable implements MailableContract, Renderable
     /**
      * Set the locale of the message.
      *
-     * @param  string|null  $locale
+     * @param  string  $locale
      * @return $this
      */
     public function locale($locale)
@@ -616,7 +616,7 @@ class Mailable implements MailableContract, Renderable
      */
     public function priority($level = 3)
     {
-        $this->callbacks[] = static function ($message) use ($level) {
+        $this->callbacks[] = function ($message) use ($level) {
             $message->priority($level);
         };
 
@@ -787,7 +787,7 @@ class Mailable implements MailableContract, Renderable
      *
      * @param  object|array|string  $address
      * @param  string|null  $name
-     * @return array|\Illuminate\Support\Collection
+     * @return array
      */
     protected function addressesToArray($address, $name)
     {
@@ -1101,7 +1101,7 @@ class Mailable implements MailableContract, Renderable
     /**
      * Attach a file to the message from storage.
      *
-     * @param  string|null  $disk
+     * @param  string  $disk
      * @param  string  $path
      * @param  string|null  $name
      * @param  array  $options
@@ -1137,7 +1137,7 @@ class Mailable implements MailableContract, Renderable
     /**
      * Determine if the mailable has the given attachment from a specific storage disk.
      *
-     * @param  string|null  $disk
+     * @param  string  $disk
      * @param  string  $path
      * @param  string|null  $name
      * @param  array  $options
@@ -1755,7 +1755,7 @@ class Mailable implements MailableContract, Renderable
 
         $headers = $this->headers();
 
-        $this->withSymfonyMessage(static function ($message) use ($headers) {
+        $this->withSymfonyMessage(function ($message) use ($headers) {
             if ($headers->messageId) {
                 $message->getHeaders()->addIdHeader('Message-Id', $headers->messageId);
             }

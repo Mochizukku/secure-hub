@@ -43,7 +43,7 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
     /**
      * The user we last attempted to retrieve.
      *
-     * @var \Illuminate\Contracts\Auth\Authenticatable|null
+     * @var \Illuminate\Contracts\Auth\Authenticatable
      */
     protected $lastAttempted;
 
@@ -71,21 +71,21 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
     /**
      * The Illuminate cookie creator service.
      *
-     * @var \Illuminate\Contracts\Cookie\QueueingFactory|null
+     * @var \Illuminate\Contracts\Cookie\QueueingFactory
      */
     protected $cookie;
 
     /**
      * The request instance.
      *
-     * @var \Symfony\Component\HttpFoundation\Request|null
+     * @var \Symfony\Component\HttpFoundation\Request
      */
     protected $request;
 
     /**
      * The event dispatcher instance.
      *
-     * @var \Illuminate\Contracts\Events\Dispatcher|null
+     * @var \Illuminate\Contracts\Events\Dispatcher
      */
     protected $events;
 
@@ -227,21 +227,7 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
             $recaller->id(), $recaller->token()
         ));
 
-        if (! $this->viaRemember) {
-            return;
-        }
-
-        $userPassword = $user->getAuthPassword();
-
-        if (! is_string($userPassword)) {
-            return;
-        }
-
-        $recallerHash = $recaller->hash();
-
-        return (hash_equals($this->hashPasswordForCookie($userPassword), $recallerHash)
-                || hash_equals($userPassword, $recallerHash))
-            ? $user : null;
+        return $user;
     }
 
     /**
@@ -359,7 +345,7 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
             return;
         }
 
-        $this->failedBasicResponse();
+        return $this->failedBasicResponse();
     }
 
     /**
@@ -376,7 +362,7 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
         $credentials = $this->basicCredentials($this->getRequest(), $field);
 
         if (! $this->once(array_merge($credentials, $extraConditions))) {
-            $this->failedBasicResponse();
+            return $this->failedBasicResponse();
         }
     }
 
@@ -414,7 +400,7 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
     /**
      * Get the response for basic authentication.
      *
-     * @return never
+     * @return void
      *
      * @throws \Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException
      */
@@ -572,12 +558,6 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
     {
         $this->updateSession($user->getAuthIdentifier());
 
-        if ($passwordHash = $user->getAuthPassword()) {
-            $this->session->put(
-                'password_hash_'.$this->name, $this->hashPasswordForCookie($passwordHash)
-            );
-        }
-
         // If the user should be permanently "remembered" by the application we will
         // queue a permanent cookie that contains the encrypted copy of the user
         // identifier. We will then decrypt this later to retrieve the users.
@@ -650,14 +630,14 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
     /**
      * Create a HMAC of the password hash for storage in cookies.
      *
-     * @param  string|null  $passwordHash
+     * @param  string  $passwordHash
      * @return string
      */
     public function hashPasswordForCookie($passwordHash)
     {
         return hash_hmac(
             'sha256',
-            $passwordHash ?? '',
+            $passwordHash,
             $this->hashKey ?? 'base-key-for-password-hash-mac'
         );
     }
@@ -753,7 +733,7 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
      * The application must be using the AuthenticateSession middleware.
      *
      * @param  string  $password
-     * @return void
+     * @return \Illuminate\Contracts\Auth\Authenticatable|null
      *
      * @throws \Illuminate\Auth\AuthenticationException
      */
@@ -763,7 +743,7 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
             return;
         }
 
-        $this->rehashUserPasswordForDeviceLogout($password);
+        $result = $this->rehashUserPasswordForDeviceLogout($password);
 
         if ($this->recaller() ||
             $this->getCookieJar()->hasQueued($this->getRecallerName())) {
@@ -771,13 +751,15 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
         }
 
         $this->fireOtherDeviceLogoutEvent($this->user());
+
+        return $result;
     }
 
     /**
      * Rehash the current user's password for logging out other devices via AuthenticateSession.
      *
      * @param  string  $password
-     * @return void
+     * @return \Illuminate\Contracts\Auth\Authenticatable|null
      *
      * @throws \InvalidArgumentException
      */
@@ -877,7 +859,7 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
     /**
      * Get the last user we attempted to authenticate.
      *
-     * @return \Illuminate\Contracts\Auth\Authenticatable|null
+     * @return \Illuminate\Contracts\Auth\Authenticatable
      */
     public function getLastAttempted()
     {
@@ -967,7 +949,7 @@ class SessionGuard implements StatefulGuard, SupportsBasicAuth
     /**
      * Get the event dispatcher instance.
      *
-     * @return \Illuminate\Contracts\Events\Dispatcher|null
+     * @return \Illuminate\Contracts\Events\Dispatcher
      */
     public function getDispatcher()
     {

@@ -8,7 +8,6 @@ use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Conditionable;
-use Illuminate\Support\Traits\Macroable;
 use LogicException;
 use RuntimeException;
 use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyTimeoutException;
@@ -16,7 +15,7 @@ use Symfony\Component\Process\Process;
 
 class PendingProcess
 {
-    use Conditionable, Macroable;
+    use Conditionable;
 
     /**
      * The process factory instance.
@@ -42,14 +41,14 @@ class PendingProcess
     /**
      * The maximum number of seconds the process may run.
      *
-     * @var int|float|null
+     * @var int|null
      */
     public $timeout = 60;
 
     /**
      * The maximum number of seconds the process may go without returning output.
      *
-     * @var int|float|null
+     * @var int
      */
     public $idleTimeout;
 
@@ -139,7 +138,7 @@ class PendingProcess
      */
     public function timeout(CarbonInterval|int $timeout)
     {
-        $this->timeout = $timeout instanceof CarbonInterval ? $timeout->totalSeconds : $timeout;
+        $this->timeout = $timeout instanceof CarbonInterval ? (int) $timeout->totalSeconds : $timeout;
 
         return $this;
     }
@@ -152,7 +151,7 @@ class PendingProcess
      */
     public function idleTimeout(CarbonInterval|int $timeout)
     {
-        $this->idleTimeout = $timeout instanceof CarbonInterval ? $timeout->totalSeconds : $timeout;
+        $this->idleTimeout = $timeout instanceof CarbonInterval ? (int) $timeout->totalSeconds : $timeout;
 
         return $this;
     }
@@ -260,7 +259,7 @@ class PendingProcess
 
             return new ProcessResult(tap($process)->run($output));
         } catch (SymfonyTimeoutException $e) {
-            throw ProcessTimedOutException::make($e, new ProcessResult($process));
+            throw new ProcessTimedOutException($e, new ProcessResult($process));
         }
     }
 
@@ -269,7 +268,7 @@ class PendingProcess
      *
      * @param  array<array-key, string>|string|null  $command
      * @param  callable|null  $output
-     * @return \Illuminate\Process\InvokedProcess|\Illuminate\Process\FakeInvokedProcess
+     * @return \Illuminate\Process\InvokedProcess
      *
      * @throws \RuntimeException
      */
@@ -406,15 +405,10 @@ class PendingProcess
      * @return \Illuminate\Process\FakeInvokedProcess
      *
      * @throws \LogicException
-     * @throws \Throwable
      */
     protected function resolveAsynchronousFake(string $command, ?callable $output, Closure $fake)
     {
         $result = $fake($this);
-
-        if (is_int($result)) {
-            $result = new FakeProcessResult(exitCode: $result);
-        }
 
         if (is_string($result) || is_array($result)) {
             $result = new FakeProcessResult(output: $result);
@@ -442,8 +436,6 @@ class PendingProcess
             return (new FakeInvokedProcess($command, $result))->withOutputHandler($output);
         } elseif ($result instanceof FakeProcessSequence) {
             return $this->resolveAsynchronousFake($command, $output, fn () => $result());
-        } elseif ($result instanceof \Throwable) {
-            throw $result;
         }
 
         throw new LogicException('Unsupported asynchronous process fake result provided.');

@@ -7,8 +7,8 @@ use Illuminate\Contracts\Image\Transformation;
 class Resize implements Transformation
 {
     /**
-     * @param  positive-int|null  $width
-     * @param  positive-int|null  $height
+     * @param  positive-int  $width
+     * @param  positive-int  $height
      */
     public function __construct(
         public readonly ?int $width,

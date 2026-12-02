@@ -21,7 +21,7 @@ class CommandExecuted
     /**
      * The number of milliseconds it took to execute the command.
      *
-     * @var float|null
+     * @var float
      */
     public $time;
 
@@ -35,7 +35,7 @@ class CommandExecuted
     /**
      * The Redis connection name.
      *
-     * @var string|null
+     * @var string
      */
     public $connectionName;
 

@@ -7,14 +7,14 @@ class Attribute
     /**
      * The attribute accessor.
      *
-     * @var callable|null
+     * @var callable
      */
     public $get;
 
     /**
      * The attribute mutator.
      *
-     * @var callable|null
+     * @var callable
      */
     public $set;
 

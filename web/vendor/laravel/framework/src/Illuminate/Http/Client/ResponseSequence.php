@@ -27,7 +27,7 @@ class ResponseSequence
     /**
      * The response that should be returned when the sequence is empty.
      *
-     * @var \GuzzleHttp\Promise\PromiseInterface|\Closure|null
+     * @var \GuzzleHttp\Promise\PromiseInterface
      */
     protected $emptyResponse;
 

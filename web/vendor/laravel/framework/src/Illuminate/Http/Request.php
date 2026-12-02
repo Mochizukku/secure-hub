@@ -45,7 +45,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
     /**
      * All of the converted files for the request.
      *
-     * @var array<string, \Illuminate\Http\UploadedFile|\Illuminate\Http\UploadedFile[]>|null
+     * @var array<int, \Illuminate\Http\UploadedFile|\Illuminate\Http\UploadedFile[]>
      */
     protected $convertedFiles;
 
@@ -391,11 +391,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
         return tap($this, function (Request $request) use ($input) {
             $request->getInputSource()
                 ->replace((new Collection($input))->reduce(
-                    function ($requestInput, $value, $key) {
-                        Arr::set($requestInput, $key, $value);
-
-                        return $requestInput;
-                    },
+                    fn ($requestInput, $value, $key) => data_set($requestInput, $key, $value),
                     $this->getInputSource()->all()
                 ));
         });
@@ -682,7 +678,7 @@ class Request extends SymfonyRequest implements Arrayable, ArrayAccess
      *
      * @param  string|null  $param
      * @param  mixed  $default
-     * @return ($param is null ? \Illuminate\Routing\Route|null : object|string|null)
+     * @return ($param is null ? \Illuminate\Routing\Route : object|string|null)
      */
     public function route($param = null, $default = null)
     {

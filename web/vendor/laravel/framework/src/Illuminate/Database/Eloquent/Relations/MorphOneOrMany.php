@@ -77,8 +77,6 @@ abstract class MorphOneOrMany extends HasOneOrMany
      */
     public function forceCreate(array $attributes = [])
     {
-        $attributes = array_merge($this->getQuery()->pendingAttributes, $attributes);
-
         $attributes[$this->getForeignKeyName()] = $this->getParentKey();
         $attributes[$this->getMorphType()] = $this->morphClass;
 

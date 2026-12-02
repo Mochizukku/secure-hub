@@ -873,21 +873,7 @@ class Vite implements Htmlable
      */
     protected function hotAsset($asset)
     {
-        return $this->devServerUrl().'/'.$asset;
-    }
-
-    /**
-     * Get the URL of the running Vite development server.
-     *
-     * @return string|null
-     */
-    public function devServerUrl()
-    {
-        if (! $this->isRunningHot()) {
-            return null;
-        }
-
-        return rtrim(file_get_contents($this->hotFile()));
+        return rtrim(file_get_contents($this->hotFile())).'/'.$asset;
     }
 
     /**

@@ -37,7 +37,7 @@ class CommandFailed
     /**
      * The Redis connection name.
      *
-     * @var string|null
+     * @var string
      */
     public $connectionName;
 

@@ -3,6 +3,7 @@
 namespace Illuminate\Foundation\Console;
 
 use App\Http\Middleware\PreventRequestsDuringMaintenance as AppPreventRequestsDuringMaintenance;
+use DateTimeInterface;
 use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Foundation\Events\MaintenanceModeEnabled;
@@ -156,7 +157,9 @@ class DownCommand extends Command
 
         if (is_string($retry) && ! empty($retry)) {
             try {
-                return Carbon::parse($retry)->toRfc7231String();
+                $date = Carbon::parse($retry);
+
+                return $date->format(DateTimeInterface::RFC7231);
             } catch (Exception) {
                 return null;
             }

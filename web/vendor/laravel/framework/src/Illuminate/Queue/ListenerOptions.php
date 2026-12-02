@@ -7,7 +7,7 @@ class ListenerOptions extends WorkerOptions
     /**
      * The environment the worker should run in.
      *
-     * @var string|null
+     * @var string
      */
     public $environment;
 

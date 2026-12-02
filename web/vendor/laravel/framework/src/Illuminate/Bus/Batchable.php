@@ -19,7 +19,7 @@ trait Batchable
     /**
      * The fake batch, if applicable.
      *
-     * @var \Illuminate\Support\Testing\Fakes\BatchFake|null
+     * @var \Illuminate\Support\Testing\Fakes\BatchFake
      */
     private $fakeBatch;
 

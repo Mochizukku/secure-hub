@@ -254,7 +254,7 @@ class Exception
     /**
      * Get the application's route parameters context.
      *
-     * @return string|null
+     * @return array<string, mixed>|null
      */
     public function applicationRouteParametersContext()
     {

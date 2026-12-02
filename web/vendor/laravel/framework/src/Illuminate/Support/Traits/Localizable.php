@@ -11,7 +11,7 @@ trait Localizable
      *
      * @template TReturn
      *
-     * @param  string|null  $locale
+     * @param  string  $locale
      * @param  \Closure(): TReturn  $callback
      * @return TReturn
      */

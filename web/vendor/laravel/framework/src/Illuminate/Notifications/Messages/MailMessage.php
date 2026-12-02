@@ -18,7 +18,7 @@ class MailMessage extends SimpleMessage implements Renderable
     /**
      * The view to be rendered.
      *
-     * @var array|string|null
+     * @var array|string
      */
     public $view;
 

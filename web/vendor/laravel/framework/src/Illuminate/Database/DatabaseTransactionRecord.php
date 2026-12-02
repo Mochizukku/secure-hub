@@ -21,7 +21,7 @@ class DatabaseTransactionRecord
     /**
      * The parent instance of this transaction.
      *
-     * @var \Illuminate\Database\DatabaseTransactionRecord|null
+     * @var \Illuminate\Database\DatabaseTransactionRecord
      */
     public $parent;
 

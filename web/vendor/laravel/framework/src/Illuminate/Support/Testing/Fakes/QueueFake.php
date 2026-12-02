@@ -27,7 +27,7 @@ use function Illuminate\Support\enum_value;
  */
 class QueueFake extends QueueManager implements Fake, Queue
 {
-    use MatchesProperties, ReadsQueueAttributes, ReflectsClosures;
+    use ReadsQueueAttributes, ReflectsClosures;
 
     /**
      * The original queue manager.
@@ -139,7 +139,7 @@ class QueueFake extends QueueManager implements Fake, Queue
      * Assert if a job was pushed based on a truth-test callback.
      *
      * @param  string|\Closure  $job
-     * @param  callable|array<string, mixed>|int|null  $callback
+     * @param  callable|int|null  $callback
      * @return void
      */
     public function assertPushed($job, $callback = null)
@@ -195,7 +195,7 @@ class QueueFake extends QueueManager implements Fake, Queue
      *
      * @param  \UnitEnum|string  $queue
      * @param  string|\Closure  $job
-     * @param  callable|array<string, mixed>|null  $callback
+     * @param  callable|null  $callback
      * @return void
      */
     public function assertPushedOn($queue, $job, $callback = null)
@@ -205,8 +205,6 @@ class QueueFake extends QueueManager implements Fake, Queue
         }
 
         $queue = enum_value($queue);
-
-        $callback = $this->resolveTruthTest($callback);
 
         $this->assertPushed($job, function ($job, $pushedQueue) use ($callback, $queue) {
             if (enum_value($pushedQueue) !== $queue) {
@@ -335,7 +333,7 @@ class QueueFake extends QueueManager implements Fake, Queue
      * Determine if a job was pushed based on a truth-test callback.
      *
      * @param  string|\Closure  $job
-     * @param  callable|array<string, mixed>|null  $callback
+     * @param  callable|null  $callback
      * @return void
      */
     public function assertNotPushed($job, $callback = null)
@@ -382,7 +380,7 @@ class QueueFake extends QueueManager implements Fake, Queue
      * Get all of the jobs matching a truth-test callback.
      *
      * @param  string  $job
-     * @param  callable|array<string, mixed>|null  $callback
+     * @param  callable|null  $callback
      * @return \Illuminate\Support\Collection
      */
     public function pushed($job, $callback = null)
@@ -391,7 +389,7 @@ class QueueFake extends QueueManager implements Fake, Queue
             return new Collection;
         }
 
-        $callback = $this->resolveTruthTest($callback) ?: fn () => true;
+        $callback = $callback ?: fn () => true;
 
         return (new Collection($this->jobs[$job]))->filter(
             fn ($data) => $callback($data['job'], $data['queue'], $data['data'])
@@ -503,46 +501,6 @@ class QueueFake extends QueueManager implements Fake, Queue
     public function reservedSize($queue = null)
     {
         return $this->reservedJobs($queue)->count();
-    }
-
-    /**
-     * Get the number of jobs across every queue.
-     *
-     * @return int
-     */
-    public function totalSize()
-    {
-        return $this->allPendingJobs()->count() + $this->allReservedJobs()->count();
-    }
-
-    /**
-     * Get the number of pending jobs across every queue.
-     *
-     * @return int
-     */
-    public function totalPendingSize()
-    {
-        return $this->allPendingJobs()->count();
-    }
-
-    /**
-     * Get the number of delayed jobs across every queue.
-     *
-     * @return int
-     */
-    public function totalDelayedSize()
-    {
-        return $this->allDelayedJobs()->count();
-    }
-
-    /**
-     * Get the number of reserved jobs across every queue.
-     *
-     * @return int
-     */
-    public function totalReservedSize()
-    {
-        return $this->allReservedJobs()->count();
     }
 
     /**
@@ -673,8 +631,7 @@ class QueueFake extends QueueManager implements Fake, Queue
                 'createdAt' => Carbon::now()->getTimestamp(),
             ];
 
-            if ($job instanceof ShouldBeUnique ||
-                ($job instanceof CallQueuedListener && $job->shouldBeUnique())) {
+            if ($job instanceof ShouldBeUnique) {
                 $this->uniqueJobs[] = $job;
             }
         } else {
@@ -901,10 +858,6 @@ class QueueFake extends QueueManager implements Fake, Queue
      */
     public function releaseUniqueJobLocks()
     {
-        if (empty($this->uniqueJobs)) {
-            return;
-        }
-
         $lock = new UniqueLock($this->app->make(Cache::class));
 
         foreach ($this->uniqueJobs as $job) {

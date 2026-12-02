@@ -9,7 +9,7 @@ class Pluralizer
     /**
      * The cached inflector instance.
      *
-     * @var \Doctrine\Inflector\Inflector|null
+     * @var static
      */
     protected static $inflector;
 

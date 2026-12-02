@@ -10,7 +10,6 @@ use Illuminate\Console\View\Components\TwoColumnDetail;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\ConnectionResolverInterface as Resolver;
 use Illuminate\Database\Events\MigrationEnded;
-use Illuminate\Database\Events\MigrationFailed;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\MigrationSkipped;
 use Illuminate\Database\Events\MigrationsStarted;
@@ -22,14 +21,13 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use ReflectionClass;
 use Symfony\Component\Console\Output\OutputInterface;
-use Throwable;
 
 class Migrator
 {
     /**
      * The event dispatcher instance.
      *
-     * @var \Illuminate\Contracts\Events\Dispatcher|null
+     * @var \Illuminate\Contracts\Events\Dispatcher
      */
     protected $events;
 
@@ -85,7 +83,7 @@ class Migrator
     /**
      * The output interface implementation.
      *
-     * @var \Symfony\Component\Console\Output\OutputInterface|null
+     * @var \Symfony\Component\Console\Output\OutputInterface
      */
     protected $output;
 
@@ -429,7 +427,6 @@ class Migrator
      *
      * @param  object  $migration
      * @param  string  $method
-     * @param  string|null  $name
      * @return void
      */
     protected function runMigration($migration, $method, $name = null)
@@ -448,16 +445,10 @@ class Migrator
             }
         };
 
-        try {
-            $this->getSchemaGrammar($connection)->supportsSchemaTransactions()
-                && $migration->withinTransaction
-                    ? $connection->transaction($callback)
-                    : $callback();
-        } catch (Throwable $e) {
-            $this->fireMigrationEvent(new MigrationFailed($migration, $method, $name, $e));
-
-            throw $e;
-        }
+        $this->getSchemaGrammar($connection)->supportsSchemaTransactions()
+            && $migration->withinTransaction
+                ? $connection->transaction($callback)
+                : $callback();
     }
 
     /**
@@ -565,19 +556,6 @@ class Migrator
         }
 
         return new $class;
-    }
-
-    /**
-     * Determine if the migration at the given path should be skipped.
-     *
-     * @param  string  $path
-     * @return bool
-     */
-    public function shouldSkip($path)
-    {
-        $migration = $this->resolvePath($path);
-
-        return $migration instanceof Migration && ! $migration->shouldRun();
     }
 
     /**

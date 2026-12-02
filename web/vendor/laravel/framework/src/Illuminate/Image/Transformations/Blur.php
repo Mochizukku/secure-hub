@@ -7,7 +7,7 @@ use Illuminate\Contracts\Image\Transformation;
 class Blur implements Transformation
 {
     /**
-     * @param  non-negative-int  $amount
+     * @param  positive-int  $amount
      */
     public function __construct(public readonly int $amount)
     {

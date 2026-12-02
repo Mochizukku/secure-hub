@@ -112,7 +112,7 @@ class DateFactory
     /**
      * The type (class) of dates that should be created.
      *
-     * @var string|null
+     * @var string
      */
     protected static $dateClass;
 
@@ -126,7 +126,7 @@ class DateFactory
     /**
      * The Carbon factory that should be used when creating dates.
      *
-     * @var object|null
+     * @var object
      */
     protected static $factory;
 

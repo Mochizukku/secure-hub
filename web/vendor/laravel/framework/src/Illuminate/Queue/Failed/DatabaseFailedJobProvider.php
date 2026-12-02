@@ -50,7 +50,7 @@ class DatabaseFailedJobProvider implements CountableFailedJobProvider, FailedJob
      * @param  string  $queue
      * @param  string  $payload
      * @param  \Throwable  $exception
-     * @return string|int|null
+     * @return int|null
      */
     public function log($connection, $queue, $payload, $exception)
     {
@@ -67,7 +67,7 @@ class DatabaseFailedJobProvider implements CountableFailedJobProvider, FailedJob
      * Get the IDs of all of the failed jobs.
      *
      * @param  string|null  $queue
-     * @return list<string|int>
+     * @return array
      */
     public function ids($queue = null)
     {
@@ -75,14 +75,13 @@ class DatabaseFailedJobProvider implements CountableFailedJobProvider, FailedJob
             ->when(! is_null($queue), fn ($query) => $query->where('queue', $queue))
             ->orderBy('id', 'desc')
             ->pluck('id')
-            ->map(fn ($id) => is_int($id) ? $id : (string) $id)
             ->all();
     }
 
     /**
      * Get a list of all of the failed jobs.
      *
-     * @return list<object>
+     * @return array
      */
     public function all()
     {
@@ -112,18 +111,15 @@ class DatabaseFailedJobProvider implements CountableFailedJobProvider, FailedJob
     }
 
     /**
-     * Flush the failed jobs from storage.
+     * Flush all of the failed jobs from storage.
      *
      * @param  int|null  $hours
-     * @param  string|null  $queue
      * @return void
      */
-    public function flush($hours = null, $queue = null)
+    public function flush($hours = null)
     {
         $this->getTable()->when($hours, function ($query, $hours) {
             $query->where('failed_at', '<=', Date::now()->subHours($hours));
-        })->when(! is_null($queue), function ($query) use ($queue) {
-            $query->where('queue', $queue);
         })->delete();
     }
 

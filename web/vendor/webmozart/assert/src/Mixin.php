@@ -4711,12 +4711,10 @@ trait Mixin
     /**
      * @psalm-pure
      *
-     * @template T as class-string|object
-     *
-     * @param T|null                   $classOrObject
+     * @param string|object|null       $classOrObject
      * @param string|callable():string $message
      *
-     * @return T|null
+     * @return string|object|null
      *
      * @throws InvalidArgumentException
      */
@@ -4730,12 +4728,10 @@ trait Mixin
     /**
      * @psalm-pure
      *
-     * @template T as class-string|object
-     *
-     * @param iterable<T>              $classOrObject
+     * @param iterable<string|object>  $classOrObject
      * @param string|callable():string $message
      *
-     * @return iterable<T>
+     * @return iterable<string|object>
      *
      * @throws InvalidArgumentException
      */
@@ -4753,12 +4749,10 @@ trait Mixin
     /**
      * @psalm-pure
      *
-     * @template T as class-string|object|null
+     * @param iterable<string|object|null> $classOrObject
+     * @param string|callable():string     $message
      *
-     * @param iterable<T>              $classOrObject
-     * @param string|callable():string $message
-     *
-     * @return iterable<T>
+     * @return iterable<string|object|null>
      *
      * @throws InvalidArgumentException
      */
@@ -5022,65 +5016,6 @@ trait Mixin
 
         foreach ($array as $entry) {
             null === $entry || static::keyExists($entry, $key, $message);
-        }
-
-        return $array;
-    }
-
-    /**
-     * @psalm-pure
-     *
-     * @param iterable<string|int>     $keys
-     * @param string|callable():string $message
-     *
-     * @return array|null
-     *
-     * @throws InvalidArgumentException
-     */
-    public static function nullOrKeysExist(mixed $array, mixed $keys, callable|string $message = ''): ?array
-    {
-        null === $array || static::keysExist($array, $keys, $message);
-
-        return $array;
-    }
-
-    /**
-     * @psalm-pure
-     *
-     * @param iterable<string|int>     $keys
-     * @param string|callable():string $message
-     *
-     * @return iterable<array>
-     *
-     * @throws InvalidArgumentException
-     */
-    public static function allKeysExist(mixed $array, mixed $keys, callable|string $message = ''): iterable
-    {
-        static::isIterable($array);
-
-        foreach ($array as $entry) {
-            static::keysExist($entry, $keys, $message);
-        }
-
-        return $array;
-    }
-
-    /**
-     * @psalm-pure
-     *
-     * @param iterable<string|int>     $keys
-     * @param string|callable():string $message
-     *
-     * @return iterable<array|null>
-     *
-     * @throws InvalidArgumentException
-     */
-    public static function allNullOrKeysExist(mixed $array, mixed $keys, callable|string $message = ''): iterable
-    {
-        static::isIterable($array);
-
-        foreach ($array as $entry) {
-            null === $entry || static::keysExist($entry, $keys, $message);
         }
 
         return $array;

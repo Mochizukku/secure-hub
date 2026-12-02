@@ -161,7 +161,7 @@ class CacheAttributeListener implements EventSubscriberInterface
         }
 
         if ($response?->isNotModified($request)) {
-            $event->setController(static fn () => $response, $event->getAttributes('*'));
+            $event->setController(static fn () => $response);
             $event->stopPropagation();
         }
     }
@@ -289,9 +289,7 @@ class CacheAttributeListener implements EventSubscriberInterface
     {
         if (!is_numeric($time)) {
             $now = time();
-            $then = strtotime($time, $now);
-            // ignore daylight saving time changes, so that "1 day" is always 86400 seconds
-            $time = $then - $now + idate('Z', $then) - idate('Z', $now);
+            $time = strtotime($time, $now) - $now;
         }
 
         return $time;

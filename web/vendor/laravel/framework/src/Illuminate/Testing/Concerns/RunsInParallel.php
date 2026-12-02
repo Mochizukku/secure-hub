@@ -7,7 +7,6 @@ use Illuminate\Foundation\Application;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\ParallelTesting;
 use Illuminate\Testing\ParallelConsoleOutput;
-use PHPUnit\Event\Facade as EventFacade;
 use PHPUnit\TextUI\Configuration\PhpHandler;
 use RuntimeException;
 use Symfony\Component\Console\Output\ConsoleOutput;
@@ -108,7 +107,7 @@ trait RunsInParallel
             ? $this->options->configuration
             : $this->options->configuration();
 
-        (new PhpHandler(EventFacade::emitter()))->handle($configuration->php());
+        (new PhpHandler())->handle($configuration->php());
 
         $this->forEachProcess(function () {
             ParallelTesting::callSetUpProcessCallbacks();

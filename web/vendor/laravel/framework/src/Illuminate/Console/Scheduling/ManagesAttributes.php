@@ -4,8 +4,6 @@ namespace Illuminate\Console\Scheduling;
 
 use Illuminate\Support\Reflector;
 
-use function Illuminate\Support\enum_value;
-
 trait ManagesAttributes
 {
     /**
@@ -25,7 +23,7 @@ trait ManagesAttributes
     /**
      * The timezone the date should be evaluated on.
      *
-     * @var \DateTimeZone|string|null
+     * @var \DateTimeZone|string
      */
     public $timezone;
 
@@ -136,14 +134,12 @@ trait ManagesAttributes
     /**
      * Limit the environments the command should run in.
      *
-     * @param  \UnitEnum|string|array  $environments
+     * @param  mixed  $environments
      * @return $this
      */
     public function environments($environments)
     {
-        $this->environments = array_map(
-            enum_value(...), is_array($environments) ? $environments : func_get_args()
-        );
+        $this->environments = is_array($environments) ? $environments : func_get_args();
 
         return $this;
     }

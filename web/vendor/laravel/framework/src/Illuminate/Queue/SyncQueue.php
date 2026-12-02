@@ -69,46 +69,6 @@ class SyncQueue extends Queue implements QueueContract
     }
 
     /**
-     * Get the number of jobs across every queue.
-     *
-     * @return int
-     */
-    public function totalSize()
-    {
-        return 0;
-    }
-
-    /**
-     * Get the number of pending jobs across every queue.
-     *
-     * @return int
-     */
-    public function totalPendingSize()
-    {
-        return 0;
-    }
-
-    /**
-     * Get the number of delayed jobs across every queue.
-     *
-     * @return int
-     */
-    public function totalDelayedSize()
-    {
-        return 0;
-    }
-
-    /**
-     * Get the number of reserved jobs across every queue.
-     *
-     * @return int
-     */
-    public function totalReservedSize()
-    {
-        return 0;
-    }
-
-    /**
      * Get the pending jobs for the given queue.
      *
      * @param  string|null  $queue
@@ -223,21 +183,15 @@ class SyncQueue extends Queue implements QueueContract
         try {
             $this->raiseBeforeJobEvent($queueJob);
 
-            $startedAt = hrtime(true);
+            $queueJob->fire();
 
-            try {
-                $queueJob->fire();
-            } finally {
-                $duration = round((hrtime(true) - $startedAt) / 1e6, 2);
-            }
-
-            $this->raiseAfterJobEvent($queueJob, $duration);
+            $this->raiseAfterJobEvent($queueJob);
         } catch (Throwable $e) {
             $exceptionOccurred = $e;
 
             $this->handleException($queueJob, $e);
         } finally {
-            $this->raiseJobAttemptedEvent($queueJob, $exceptionOccurred ?? null, $duration ?? null);
+            $this->raiseJobAttemptedEvent($queueJob, $exceptionOccurred ?? null);
         }
 
         return 0;
@@ -272,13 +226,12 @@ class SyncQueue extends Queue implements QueueContract
      * Raise the after queue job event.
      *
      * @param  \Illuminate\Contracts\Queue\Job  $job
-     * @param  float|null  $duration
      * @return void
      */
-    protected function raiseAfterJobEvent(Job $job, $duration = null)
+    protected function raiseAfterJobEvent(Job $job)
     {
         if ($this->container->bound('events')) {
-            $this->container['events']->dispatch(new JobProcessed($this->connectionName, $job, $duration));
+            $this->container['events']->dispatch(new JobProcessed($this->connectionName, $job));
         }
     }
 
@@ -287,13 +240,12 @@ class SyncQueue extends Queue implements QueueContract
      *
      * @param  \Illuminate\Contracts\Queue\Job  $job
      * @param  \Throwable|null  $exceptionOccurred
-     * @param  float|null  $duration
      * @return void
      */
-    protected function raiseJobAttemptedEvent(Job $job, ?Throwable $exceptionOccurred = null, $duration = null)
+    protected function raiseJobAttemptedEvent(Job $job, ?Throwable $exceptionOccurred = null)
     {
         if ($this->container->bound('events')) {
-            $this->container['events']->dispatch(new JobAttempted($this->connectionName, $job, $exceptionOccurred, $duration));
+            $this->container['events']->dispatch(new JobAttempted($this->connectionName, $job, $exceptionOccurred));
         }
     }
 
