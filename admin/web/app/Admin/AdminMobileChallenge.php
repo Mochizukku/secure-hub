@@ -13,7 +13,7 @@ class AdminMobileChallenge
 {
     private const PURPOSE = 'admin-mobile-otp';
 
-    private const TTL_MINUTES = 15;
+    private const TTL_MINUTES = 35;
 
     /**
      * Pass the previous expiry on resend so a challenge cannot be renewed forever.

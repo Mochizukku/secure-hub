@@ -82,7 +82,7 @@ it('rejects a wrong code and an expired code', function (): void {
         ->assertUnprocessable()
         ->assertJson(['message' => 'That code is incorrect. 4 attempts left.', 'restart' => false]);
 
-    $this->travel(6)->minutes();
+    $this->travel(31)->minutes();
     ($this->verify)($challenge, ($this->code)())->assertUnprocessable()->assertJsonPath('restart', false);
 
     expect(DB::table('personal_access_tokens')->count())->toBe(0);
@@ -128,7 +128,7 @@ it('rejects tampered and expired challenges, and resend does not extend the expi
     $next = ($this->resend)($challenge)->json('challenge');
     expect($challenges->read($next)['expires'])->toBe($expires);
 
-    $this->travel(15)->minutes();
+    $this->travel(35)->minutes();
     ($this->resend)($next)->assertUnprocessable()->assertJsonPath('restart', true);
 });
 

@@ -50,3 +50,8 @@ Homestead.yaml
 npm-debug.log
 yarn-error.log
 reports.md
+# Mautic (vendored release, installed locally per PC)
+/mautic/app/
+/mautic/*.zip
+/mautic/.env.local
+/mautic/.last-sync.json

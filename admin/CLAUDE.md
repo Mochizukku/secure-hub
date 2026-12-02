@@ -23,14 +23,14 @@ Requirement 4 below (theme and personalization) was requested by the owner. It a
 
 | # | Requirement | Status |
 |---|---|---|
-| 1 | OTP login with expiration | Built. Password, then a 6-digit emailed code. 5 min expiry, 5 tries, 60 s resend wait. Admin email moves `user@admin.com` → `simoneoddy@gmail.com` (password unchanged). |
+| 1 | OTP login with expiration | Built. Password, then a 6-digit emailed code. 30 min expiry (owner asked for 20–30 min, 2026-12-02; mobile challenge is 35 min so it outlives the code), 5 tries, 60 s resend wait. Admin email moves `user@admin.com` → `simoneoddy@gmail.com` (password unchanged). |
 | 2 | Server-side tables | Built. Every admin table: 20 rows/page, unlimited pages; filter = "All" + column list, then a second dropdown with that column's values; plus search. |
 | 3 | Dashboard statistics | Built. Subscription sales per tier: subscribers, share, est. monthly revenue, last-6-months table. |
 | 4 | Theme and personalization | Built. Per admin: dark/light/system, 5 accents, comfortable/compact, start page. |
 | 5 | Purchase history | Built. Admin-only Purchase History tab (month, tier, price, status, started, expiration). "View history" on each user opens it filtered to that user. |
 | 7 | Printable proof of purchase | Built (2026-11-25). "Receipt" on each Purchase History row opens `/admin/purchases/{id}/receipt`, a light print page; the browser's Print → Save as PDF makes the file (no PDF library, by owner's choice). Shows date/time, plan, price, status, buyer name/email/ID, and card brand + last 4 + expiry read live from Stripe (never stored). Needs `STRIPE_SECRET` in `admin/web/.env`. Card path untested: no paid purchase and no key yet. |
 | 8 | Scrollable filter dropdown | Built (2026-11-25). The second filter dropdown on every table is now a custom picker: search box + list capped at ~8 rows that scrolls. Lists ≤200 values filter in the browser; longer lists search the server (`?q=`). Purchase History's User filter lists every user, with `0` for users without purchases. Tested with 30 mock users in the browser; not yet in a logged-in session. |
-| 6 | Mautic product marketing | **On hold.** Waiting for the owner's team to choose one shared server or a local install per PC. No Docker (must stay friendly to collaborators). Mautic 6 needs PHP 8.1–8.3 + MySQL/MariaDB, so it can't use this project's PHP 8.5 or Supabase. Planned location: `admin/mautic/`. |
+| 6 | Mautic product marketing | Built (2026-12-02), not committed. Owner wants it committed on a new `mautic` branch. Mautic 7.2.3 is a local install per PC in top-level `/mautic` (owner's choice, not `admin/mautic`), on PHP 8.4 + XAMPP MariaDB, port 8002. See `mautic/README.md`. Owner rule: **all Mautic code stays outside admin and web**. The sync is `mautic/sync.php` (reads Supabase only and tags contacts `securets` and `plan-{key}`). The admin keeps only a sidebar link, "Marketing (Mautic) ↗", to `config('admin.mautic_url')` (env `MAUTIC_URL`, default `http://127.0.0.1:8002`). Test: `tests/Feature/AdminMauticLinkTest.php`. Don't add Mautic API code to admin/web. |
 
 Subscription tiers (mirrored from `/web/config/stripe.php` into `admin/web/config/admin.php` → `plans`): Free $0 (3 integrations), Pro $5 (10), Ultra $20 (20), Ultra Plus $50 (unlimited). Revenue is estimated from these prices because `subscriptions` stores no amount. Trials are not counted as revenue.
 
@@ -38,7 +38,7 @@ Supabase `subscriptions` has only: `id, user_id, plan, stripe_customer_id, strip
 
 ## Owner to-do before the new features run
 
-- [ ] `admin/web/.env`: set `ADMIN_EMAILS=simoneoddy@gmail.com` (as of 2026-11-25 still empty, so nobody can log in). Gmail SMTP `MAIL_*` lines are done (App Password, no spaces). Never read, print, or write `.env` values yourself.
+- [x] `admin/web/.env`: `ADMIN_EMAILS=simoneoddy@gmail.com` (set 2026-12-02 at the owner's request). Gmail SMTP `MAIL_*` lines are done (App Password, no spaces). Never read, print, or write `.env` values yourself.
 - [x] `php artisan migrate` ran on Supabase (2026-11-25): `admin_login_otps` exists, admin email is now `simoneoddy@gmail.com`.
 - [ ] Rebuild assets: `node node_modules\vite\bin\vite.js build` from `admin/web` (or run `composer dev` for the Vite dev server).
 - [x] Dashboard summary and all 5 tables verified read-only against Supabase (2026-11-25), after removing `stripe_status`/`trial_ends_at`.
