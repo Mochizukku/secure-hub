@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SecureTS — Full Page Walkthrough</title>
+<style>
+  :root{
+    --bg:#0E1326;
+    --surface:#1C2236;
+    --primary:#4063D7;
+    --accent:#00BBFF;
+    --text:#FFFFFF;
+    --muted:rgba(255,255,255,.6);
+    --border:rgba(255,255,255,.08);
+    --faint:rgba(255,255,255,.03);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:"Instrument Sans",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-weight:400;overflow:hidden;-webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+
+  /* Top bar */
+  .topbar{
+    position:fixed;top:0;left:0;right:0;height:52px;z-index:50;
+    display:flex;align-items:center;gap:16px;padding:0 20px;
+    background:rgba(14,19,38,.85);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.2px}
+  .brand .mark{width:24px;height:24px;border:1px solid var(--accent);border-radius:6px;display:grid;place-items:center;color:var(--accent);font-size:12px;font-weight:600}
+  .topbar .chapter{color:var(--muted);font-size:13px;margin-left:4px}
+  .topbar .spacer{flex:1}
+  .ctrl{display:flex;align-items:center;gap:8px}
+  .btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;transition:border-color .18s ease-out,color .18s ease-out}
+  .btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+  .counter{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;min-width:64px;text-align:right}
+  .progress-track{position:fixed;top:52px;left:0;right:0;height:2px;background:var(--border);z-index:50}
+  .progress-fill{height:100%;width:0;background:var(--accent);transition:width .05s linear}
+
+  /* Slides */
+  .stage{position:absolute;inset:54px 0 0 0}
+  .slide{position:absolute;inset:0;display:flex;flex-direction:column;padding:34px 46px 44px;opacity:0;visibility:hidden;transition:opacity .18s ease-out;overflow:auto}
+  .slide.active{opacity:1;visibility:visible}
+  .slide-inner{width:100%;max-width:1180px;margin:auto}
+
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .tag{border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:11px;letter-spacing:.1em;color:var(--text)}
+  h1{font-size:40px;font-weight:600;line-height:1.12;letter-spacing:-.01em;margin-bottom:14px}
+  h2{font-size:30px;font-weight:600;letter-spacing:-.01em;margin-bottom:10px}
+  .lede{color:var(--muted);font-size:16px;line-height:1.55;max-width:60ch;margin-bottom:18px}
+  .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:38px;align-items:center}
+  .split.wide{grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr)}
+
+  ul.feats{list-style:none;display:flex;flex-direction:column;gap:9px}
+  ul.feats li{position:relative;padding-left:20px;color:var(--muted);font-size:14.5px;line-height:1.45}
+  ul.feats li::before{content:"";position:absolute;left:0;top:8px;width:6px;height:6px;border-radius:2px;background:var(--accent)}
+  ul.feats li strong{color:var(--text);font-weight:500}
+  .label-mini{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+  .pill{border:1px solid var(--border);border-radius:8px;padding:6px 11px;font-size:13px;color:var(--text);background:var(--faint)}
+  .pill.solid{background:var(--primary);border-color:var(--primary)}
+
+  /* Device frames */
+  .frame-cap{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-top:10px;text-align:center}
+  .browser{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface)}
+  .browser-bar{display:flex;align-items:center;gap:6px;padding:9px 12px;border-bottom:1px solid var(--border)}
+  .dot{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.18)}
+  .url{margin-left:10px;flex:1;font-size:11px;color:var(--muted);background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-family:"JetBrains Mono",monospace}
+  .browser-body{padding:14px;display:flex;flex-direction:column;gap:11px;min-height:318px}
+
+  .phone{width:252px;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:30px;padding:12px;position:relative}
+  .phone::before{content:"";position:absolute;top:12px;left:50%;transform:translateX(-50%);width:70px;height:5px;border-radius:3px;background:rgba(255,255,255,.18)}
+  .phone-body{border:1px solid var(--border);border-radius:20px;padding:26px 12px 12px;display:flex;flex-direction:column;gap:9px;min-height:452px;background:var(--bg);overflow:hidden}
+
+  /* ── Realistic UI primitives ─────────────────────────── */
+  .ui-nav{display:flex;align-items:center;gap:12px;padding-bottom:9px;border-bottom:1px solid var(--border);font-size:10.5px;color:var(--muted)}
+  .ui-nav .bmark{color:var(--text);font-weight:600;font-size:11.5px;display:flex;align-items:center;gap:6px}
+  .ui-nav .bmark i{width:14px;height:14px;border:1px solid var(--accent);border-radius:4px;display:inline-block}
+  .ui-nav .grow{flex:1}
+  .ui-nav a{color:var(--muted)}
+  .ui-btn{border:1px solid var(--border);border-radius:7px;padding:5px 10px;font-size:10.5px;color:var(--text);background:var(--faint);display:inline-block;white-space:nowrap}
+  .ui-btn.primary{background:var(--primary);border-color:var(--primary)}
+  .ui-btn.tag{border-radius:999px;padding:3px 9px;font-size:9.5px}
+  .ui-eyebrow{font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .ui-h1{font-size:15px;font-weight:600;line-height:1.2}
+  .ui-h2{font-size:12px;font-weight:600}
+  .ui-sub{font-size:10px;color:var(--muted);line-height:1.45}
+  .ui-stat{border:1px solid var(--border);border-radius:10px;padding:9px 10px;background:var(--faint);display:flex;flex-direction:column;gap:5px}
+  .ui-stat .k{font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:6px}
+  .ui-stat .k b{color:var(--muted);font-weight:500;opacity:.8}
+  .ui-stat .v{font-size:19px;font-weight:600;font-family:"JetBrains Mono",monospace}
+  .ui-stat .s{font-size:9px;color:var(--muted)}
+  .ui-badge{font-size:9px;border:1px solid var(--border);border-radius:999px;padding:2px 8px;color:var(--muted);white-space:nowrap}
+  .ui-badge.ok{color:var(--accent);border-color:rgba(0,187,255,.4)}
+  .ui-badge.solid{color:var(--text);background:rgba(255,255,255,.06)}
+  .ui-card{border:1px solid var(--border);border-radius:11px;padding:11px;background:var(--faint);display:flex;flex-direction:column;gap:8px}
+  .ui-row{display:flex;align-items:center;gap:9px}
+  .ui-input{border:1px solid var(--border);border-radius:8px;padding:7px 9px;font-size:10.5px;color:var(--muted);background:rgba(255,255,255,.02)}
+  .ui-input .ph{opacity:.65}
+  .ui-label{font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:-3px}
+  .ui-tabs{display:flex;gap:7px}
+  .ui-tabs .t{font-size:10px;color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:4px 9px}
+  .ui-tabs .t.on{color:var(--text);border-color:var(--accent)}
+  .ui-tbl{width:100%;border-collapse:collapse;font-size:9.5px}
+  .ui-tbl th{text-align:left;color:var(--muted);font-weight:500;padding:5px 7px;border-bottom:1px solid var(--border);font-size:8.5px;letter-spacing:.07em;text-transform:uppercase}
+  .ui-tbl td{padding:6px 7px;border-bottom:1px solid var(--border);color:var(--muted)}
+  .ui-tbl td.a{color:var(--text)}
+  .ui-code{font-family:"JetBrains Mono",monospace;font-size:19px;letter-spacing:.24em;color:var(--accent);text-align:center;padding:6px 0 2px}
+  .timer{height:4px;border-radius:2px;background:var(--border);overflow:hidden}
+  .timer i{display:block;height:100%;width:62%;background:var(--accent)}
+  .ui-toggle{width:32px;height:17px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;margin-left:auto;flex:0 0 auto}
+  .ui-toggle.on{background:var(--primary)}
+  .ui-toggle i{position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff}
+  .ui-toggle.on i{left:17px}
+  .ui-avatar{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.16);flex:0 0 auto;display:grid;place-items:center;font-size:9px;color:var(--text)}
+  .ui-tabbar{display:flex;gap:5px;border-top:1px solid var(--border);padding-top:8px;margin-top:auto}
+  .ui-tabbar .tb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:8px;color:var(--muted)}
+  .ui-tabbar .tb .ic{width:16px;height:16px;border-radius:5px;border:1px solid var(--border)}
+  .ui-tabbar .tb.on{color:var(--accent)}
+  .ui-tabbar .tb.on .ic{border-color:var(--accent);background:rgba(0,187,255,.12)}
+  .ui-divider{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:8.5px}
+  .ui-divider span{flex:1;height:1px;background:var(--border)}
+  .ui-note{font-size:9px;color:var(--muted);line-height:1.4}
+  .ui-feat{font-size:9.5px;color:var(--muted);display:flex;gap:6px;align-items:baseline}
+  .ui-feat::before{content:"+";color:var(--accent);font-weight:600}
+
+  /* Infographic / flow / table */
+  .cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px}
+  .panel h3{font-size:14px;font-weight:600;letter-spacing:.04em;margin-bottom:4px}
+  .panel .sub{color:var(--muted);font-size:12px;margin-bottom:12px}
+  .panel ul{list-style:none;display:flex;flex-direction:column;gap:7px}
+  .panel li{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:baseline}
+  .panel li b{color:var(--text);font-weight:500}
+  .route{font-family:"JetBrains Mono",monospace;font-size:11.5px;color:var(--accent);opacity:.9}
+
+  .flow{display:flex;flex-direction:column}
+  .step{display:flex;gap:14px;align-items:flex-start}
+  .step .n{width:30px;height:30px;flex:0 0 auto;border-radius:8px;border:1px solid var(--border);display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--accent)}
+  .step .txt{padding-top:3px}
+  .step .txt b{font-weight:600;font-size:14.5px}
+  .step .txt p{color:var(--muted);font-size:13.5px;line-height:1.5;margin-top:2px}
+  .conn{width:1px;height:16px;background:var(--border);margin-left:15px}
+
+  table.plans{width:100%;border-collapse:collapse}
+  table.plans th,table.plans td{text-align:left;padding:13px 14px;border-bottom:1px solid var(--border);font-size:14px}
+  table.plans th{color:var(--muted);font-weight:500;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+  table.plans td .plan{font-weight:600}
+  table.plans td .price{color:var(--accent);font-family:"JetBrains Mono",monospace}
+
+  .cover{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;height:100%;gap:6px}
+  .cover .shield{width:66px;height:66px;border:1px solid var(--accent);border-radius:16px;display:grid;place-items:center;color:var(--accent);font-size:26px;font-weight:600;margin-bottom:22px}
+  .cover h1{font-size:52px;max-width:16ch}
+  .cover .lede{font-size:18px}
+  .cover .meta{color:var(--muted);font-size:13px;margin-top:22px;display:flex;gap:18px;flex-wrap:wrap}
+  .cover .meta b{color:var(--text);font-weight:500}
+  kbd{font-family:inherit;font-size:11px;border:1px solid var(--border);border-radius:5px;padding:2px 6px;color:var(--text);background:var(--faint)}
+
+  .summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:20px 0 8px}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;text-align:center}
+  .stat .big{font-size:32px;font-weight:600}
+  .stat .cap{color:var(--muted);font-size:12px;letter-spacing:.08em;text-transform:uppercase;margin-top:6px}
+
+  .hint{position:fixed;bottom:12px;left:0;right:0;text-align:center;color:var(--muted);font-size:12px;z-index:40}
+  .hint span{margin:0 8px}
+  @media (max-width:980px){
+    .split,.split.wide{grid-template-columns:1fr}
+    .cols3,.summary-grid{grid-template-columns:1fr 1fr}
+    h1{font-size:32px}.cover h1{font-size:38px}
+    .slide{padding:24px 20px 40px}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand"><span class="mark">S</span>SecureTS</div>
+  <div class="chapter" id="chapter">Walkthrough</div>
+  <div class="spacer"></div>
+  <div class="ctrl">
+    <button class="btn-ghost" id="playBtn">Play</button>
+    <button class="btn-ghost" id="fsBtn">Fullscreen</button>
+    <div class="counter"><span id="cur">1</span> / <span id="total">26</span></div>
+  </div>
+</div>
+<div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+<div class="stage" id="stage">
+
+  <!-- 1 ─ Cover -->
+  <section class="slide" data-chapter="Overview">
+    <div class="cover">
+      <div class="shield">S</div>
+      <h1>Every page, one shield.</h1>
+      <p class="lede">A complete walkthrough of SecureThreatShield — every web page, mobile screen, and admin surface, plus the full Stripe billing flow.</p>
+      <div class="meta">
+        <span><b>15</b> web views</span>
+        <span><b>9</b> mobile screens</span>
+        <span><b>2</b> admin screens</span>
+        <span><b>1</b> Stripe payment integration</span>
+      </div>
+      <div class="meta">
+        <span>Mockups reproduce the real UI text &amp; layout</span>
+      </div>
+      <div class="meta">
+        <span><kbd>&rarr;</kbd> next</span>
+        <span><kbd>&larr;</kbd> back</span>
+        <span><kbd>Space</kbd> play / pause</span>
+        <span><kbd>F</kbd> fullscreen</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 ─ Site map -->
+  <section class="slide" data-chapter="Overview">
+    <div class="slide-inner">
+      <div class="kicker"><span class="tag">MAP</span> Product surface area</div>
+      <h2>All pages &amp; routes at a glance</h2>
+      <p class="lede">Three clients share one Laravel API: the web app, the Expo mobile app, and the admin console.</p>
+      <div class="cols3">
+        <div class="panel">
+          <h3>WEB — Laravel + Livewire</h3>
+          <div class="sub">resources/views · routes/web.php</div>
+          <ul>
+            <li><span class="route">/</span><b>Landing</b></li>
+            <li><span class="route">/login</span><b>Sign in</b></li>
+            <li><span class="route">/register</span><b>Create account</b></li>
+            <li><span class="route">/auth/google/*</span>Google OAuth</li>
+            <li><span class="route">/dashboard</span><b>Developer dashboard</b></li>
+            <li><span class="route">/integrations</span><b>Integration hub</b></li>
+            <li><span class="route">/i/{token}</span><b>SecureTS gate</b></li>
+            <li><span class="route">/subscription</span><b>Plans + billing</b></li>
+            <li><span class="route">/profile</span>Profile details</li>
+            <li><span class="route">/settings</span>Settings</li>
+            <li><span class="route">/subscription/mobile-*</span>Mobile return</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>MOBILE — Expo / React Native</h3>
+          <div class="sub">mobile/components</div>
+          <ul>
+            <li><b>Splash</b> · brand launch</li>
+            <li><b>Onboarding</b> · 4-slide carousel</li>
+            <li><b>Sign In sheet</b> · email + Google</li>
+            <li><b>Home</b> · stats &amp; approvals</li>
+            <li><b>My Apps</b> · TOTP &amp; toggles</li>
+            <li><b>Notifications</b> · approvals + history</li>
+            <li><b>Settings</b> · lock &amp; profile</li>
+            <li><b>Subscription</b> · plans + Stripe</li>
+            <li><b>Upgrade prompt</b> · plan limit</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>ADMIN — Console</h3>
+          <div class="sub">admin/mobile/screens</div>
+          <ul>
+            <li><b>Admin Login</b> · credential gate</li>
+            <li><b>Admin Dashboard</b> · users, sessions, devices</li>
+            <li>Live compromise alerts</li>
+          </ul>
+          <div class="label-mini">Shared API</div>
+          <ul>
+            <li><span class="route">/api/mobile/*</span>auth, integrations, TOTP</li>
+            <li><span class="route">/api/stripe/webhook</span>payment events</li>
+            <li><span class="route">/api/extension/config</span>extension pairing</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 ─ Landing -->
+  <section class="slide" data-chapter="Web">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">WEB</span> / · welcome.blade.php</div>
+        <h2>Landing page</h2>
+        <p class="lede">Public marketing page — introduces the product, runs a live interactive gate demo, and presents pricing.</p>
+        <ul class="feats">
+          <li>Nav: <strong>About · Features · Live Demo · Pricing · Log in · Get Started</strong></li>
+          <li>Hero: <strong>“Developer-First ThreatShield Authentication”</strong></li>
+          <li>Stats: <strong>&lt;500ms</strong> latency · <strong>Zero-Secret</strong> gate tokens · <strong>99.99%</strong> uptime · <strong>Phishing-Immune</strong> defense</li>
+          <li>Capability cards: Mobile Push Approvals · RFC 6238 TOTP &amp; Gate Tokens · Threat &amp; Session Telemetry</li>
+          <li>Interactive gate preview with a live 6-digit TOTP (<span class="mono">482915</span>)</li>
+          <li>Pricing: Free · Pro (Recommended) · Ultra · Ultra Plus</li>
+        </ul>
+      </div>
+      <div>
+        <div class="browser">
+          <div class="browser-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><div class="url">securets.app/</div></div>
+          <div class="browser-body">
+            <div class="ui-nav"><span class="bmark"><i></i>SecureTS</span><span class="grow"></span><a>About</a><a>Features</a><a>Live Demo</a><a>Pricing</a><span class="ui-btn">Log in</span><span class="ui-btn primary">Get Started</span></div>
+            <div style="padding-top:4px">
+              <div class="ui-h1" style="font-size:17px">Developer-First ThreatShield Authentication</div>
+              <div class="ui-sub" style="margin-top:6px;max-width:52ch">A modern multi-factor authentication and session defense platform — drop-in verification gates that eliminate credential theft and session hijacking.</div>
+              <div class="ui-row" style="margin-top:10px"><span class="ui-btn primary">Try it now</span><span class="ui-btn">Discover</span></div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+              <div class="ui-stat"><span class="v">&lt;500ms</span><span class="s">Global Verification Latency</span></div>
+              <div class="ui-stat"><span class="v">Zero-Secret</span><span class="s">Isolated Gate Token Architecture</span></div>
+              <div class="ui-stat"><span class="v">99.99%</span><span class="s">Challenge Delivery Uptime</span></div>
+              <div class="ui-stat"><span class="v">Phishing-Immune</span><span class="s">Out-of-Band Session Defense</span></div>
+            </div>
+            <div class="ui-eyebrow">Core Capabilities</div>
+            <div class="ui-h2">Built for High-Assurance Verification</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+              <div class="ui-card"><div class="ui-h2">Mobile Push Approvals</div><div class="ui-sub">Approve or deny sign-ins in real time from the mobile authenticator.</div><div class="ui-row"><span class="ui-badge">Out-of-Band 2FA</span><span class="ui-badge ok">Active</span></div></div>
+              <div class="ui-card"><div class="ui-h2">RFC 6238 TOTP &amp; Gate Tokens</div><div class="ui-sub">Rotating 30s passcodes with isolated public gate tokens.</div><div class="ui-row"><span class="ui-badge">Zero-Secret</span><span class="ui-badge">SHA-1 / 6-Digit</span></div></div>
+              <div class="ui-card"><div class="ui-h2">Threat &amp; Session Telemetry</div><div class="ui-sub">Audit trails of every gate challenge, IP origin, and fingerprint.</div><div class="ui-row"><span class="ui-badge">Audit Log</span><span class="ui-badge">Real-Time</span></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 ─ Login -->
+  <section class="slide" data-chapter="Web">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">WEB</span> /login · auth/login.blade.php</div>
+        <h2>Sign in to SecureTS</h2>
+        <p class="lede">Email/password or Google authentication for returning users.</p>
+        <ul class="feats">
+          <li><strong>Back</strong> link + product logo</li>
+          <li>“Enter your credentials to access your developer workspace.”</li>
+          <li><strong>Email Address</strong> (you@company.com) and <strong>Password</strong></li>
+          <li>Security note: signed in for up to <strong>120 minutes</strong> after the browser closes</li>
+          <li><strong>Continue with Google</strong> below the divider</li>
+          <li>Footer: “Don’t have an account? <strong>Create account</strong>”</li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Sign in</span><span class="pill">Continue with Google</span><span class="pill">Create account</span></div>
+      </div>
+      <div>
+        <div class="browser">
+          <div class="browser-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><div class="url">securets.app/login</div></div>
+          <div class="browser-body">
+            <div class="ui-nav"><a>&larr; Back</a><span class="grow"></span><span class="bmark"><i></i>SecureTS</span></div>
+            <div class="ui-card" style="max-width:330px;margin:8px auto 0;width:100%">
+              <div class="ui-h1">Sign in to SecureTS</div>
+              <div class="ui-sub">Enter your credentials to access your developer workspace.</div>
+              <div class="ui-label">Email Address</div>
+              <div class="ui-input"><span class="ph">you@company.com</span></div>
+              <div class="ui-label">Password</div>
+              <div class="ui-input"><span class="ph">••••••••</span></div>
+              <span class="ui-btn primary" style="text-align:center">Sign in</span>
+              <div class="ui-divider"><span></span>or<span></span></div>
+              <span class="ui-btn" style="text-align:center">Continue with Google</span>
+              <div class="ui-note">For security, this account stays signed in for up to 120 minutes after the browser closes.</div>
+              <div class="ui-sub" style="text-align:center">Don’t have an account? <span style="color:var(--accent)">Create account</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 ─ Register -->
+  <section class="slide" data-chapter="Web">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">WEB</span> /register · auth/register.blade.php</div>
+        <h2>Create your account</h2>
+        <p class="lede">New-user registration with email/password or Google.</p>
+        <ul class="feats">
+          <li>“Get started with ThreatShield developer authentication.”</li>
+          <li><strong>Full Name</strong> (Ada Lovelace) · <strong>Email Address</strong> (you@company.com)</li>
+          <li><strong>Password</strong> · <strong>Confirm Password</strong></li>
+          <li><strong>Continue with Google</strong></li>
+          <li>Footer: “Already have an account? <strong>Sign in</strong>”</li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Create Account</span><span class="pill">Continue with Google</span><span class="pill">Sign in</span></div>
+      </div>
+      <div>
+        <div class="browser">
+          <div class="browser-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><div class="url">securets.app/register</div></div>
+          <div class="browser-body">
+            <div class="ui-nav"><a>&larr; Back to home</a><span class="grow"></span><span class="bmark"><i></i>SecureTS</span></div>
+            <div class="ui-card" style="max-width:330px;margin:8px auto 0;width:100%">
+              <div class="ui-h1">Create your account</div>
+              <div class="ui-sub">Get started with ThreatShield developer authentication.</div>
+              <div class="ui-label">Full Name</div>
+              <div class="ui-input"><span class="ph">Ada Lovelace</span></div>
+              <div class="ui-label">Email Address</div>
+              <div class="ui-input"><span class="ph">you@company.com</span></div>
+              <div class="ui-row"><div style="flex:1"><div class="ui-label">Password</div><div class="ui-input"><span class="ph">••••••••</span></div></div><div style="flex:1"><div class="ui-label">Confirm Password</div><div class="ui-input"><span class="ph">••••••••</span></div></div></div>
+              <span class="ui-btn primary" style="text-align:center">Create Account</span>
+              <div class="ui-divider"><span></span>or<span></span></div>
+              <span class="ui-btn" style="text-align:center">Continue with Google</span>
+              <div class="ui-sub" style="text-align:center">Already have an account? <span style="color:var(--accent)">Sign in</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 ─ Dashboard -->
+  <section class="slide" data-chapter="Web">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">WEB</span> /dashboard</div>
+        <h2>Developer dashboard</h2>
+        <p class="lede">Real-time overview of authentication telemetry, connected apps, and recent login events.</p>
+        <ul class="feats">
+          <li>Eyebrow <strong>Workspace Overview</strong> + <strong>Status: Active</strong> pill</li>
+          <li>Metrics tagged <strong>GATE · QUEUE · DEFENSE · &lt;500ms</strong></li>
+          <li>Banner: <strong>All Systems Operational</strong> — chip “Auth Latency: &lt;500ms”</li>
+          <li>3-step Quickstart when 0 apps: Connect an App → Test Gate → Pair Mobile</li>
+          <li>Recent Login Requests table: Application · Identifier · IP / Origin · Status · Timestamp · Actions</li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Connect Your First App</span><span class="pill">Archive</span><span class="pill">Delete</span></div>
+      </div>
+      <div>
+        <div class="browser">
+          <div class="browser-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><div class="url">securets.app/dashboard</div></div>
+          <div class="browser-body">
+            <div class="ui-nav"><span class="bmark"><i></i>SecureTS</span><a>Dashboard</a><a>My Apps</a><a>Subscription</a><span class="grow"></span><span class="ui-avatar">AL</span></div>
+            <div class="ui-row"><div><div class="ui-eyebrow">Workspace Overview</div><div class="ui-h1">Developer Dashboard</div><div class="ui-sub">Real-time authentication telemetry, connected application gates, and verification events.</div></div><span class="ui-badge ok" style="margin-left:auto">Status: Active</span></div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+              <div class="ui-stat"><span class="k">Connected Apps <b>GATE</b></span><span class="v">4</span><span class="s">Active protection status: Active</span></div>
+              <div class="ui-stat"><span class="k">Pending Approvals <b>QUEUE</b></span><span class="v">1</span><span class="s">Awaiting mobile push response</span></div>
+              <div class="ui-stat"><span class="k">Threats Blocked <b>DEFENSE</b></span><span class="v">7</span><span class="s">Declined out-of-band challenges</span></div>
+              <div class="ui-stat"><span class="k">Total Login Events <b>&lt;500ms</b></span><span class="v">128</span><span class="s">Recorded verification requests</span></div>
+            </div>
+            <div class="ui-card" style="flex-direction:row;align-items:center;gap:10px"><span class="ui-badge ok">Auth Latency: &lt;500ms</span><div class="ui-h2">All Systems Operational</div></div>
+            <div class="ui-h2">Recent Login Requests</div>
+            <table class="ui-tbl">
+              <thead><tr><th>Application</th><th>Identifier</th><th>IP / Origin</th><th>Status</th><th>Timestamp</th><th>Actions</th></tr></thead>
+              <tbody>
+                <tr><td class="a">Google Workspace</td><td>ada@company.com</td><td>192.0.2.14</td><td><span class="ui-badge ok">approved</span></td><td>2m ago</td><td>Archive · Delete</td></tr>
+                <tr><td class="a">GitHub</td><td>ada@company.com</td><td>198.51.100.9</td><td><span class="ui-badge">pending</span></td><td>5m ago</td><td>Archive · Delete</td></tr>
+                <tr><td class="a">AWS Console</td><td>root</td><td>203.0.113.21</td><td><span class="ui-badge">declined</span></td><td>18m ago</td><td>Archive · Delete</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 ─ Integration Hub -->
+  <section class="slide" data-chapter="Web">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">WEB</span> /integrations · /apps</div>
+        <h2>Integration hub</h2>
+        <p class="lede">Manage connected apps, TOTP generation, login history, and browser-extension pairing.</p>
+        <ul class="feats">
+          <li>Eyebrow <strong>Application Gates</strong>; button <strong>Add Application</strong></li>
+          <li>Tabs: <strong>Connected Apps · Login History · Browser Extension</strong></li>
+          <li>App cards show <strong>TOTP Active / TOTP Halted</strong> + a live “Current TOTP Token” with “Expires 30s”</li>
+          <li>One-time secret modal with the “API Trigger Snippet (POST /api/integrations/login-event)”</li>
+          <li>Extension <strong>pairing token</strong> with Copy Token / Regenerate</li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Add Application</span><span class="pill">Open Gate</span><span class="pill">Copy Gate Link</span><span class="pill">Edit Details</span><span class="pill">Remove</span></div>
+      </div>
+      <div>
+        <div class="browser">
+          <div class="browser-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><div class="url">securets.app/integrations</div></div>
+          <div class="browser-body">
+            <div class="ui-nav"><span class="bmark"><i></i>SecureTS</span><a>Dashboard</a><a>My Apps</a><a>Subscription</a><span class="grow"></span><span class="ui-avatar">AL</span></div>
+            <div class="ui-row"><div><div class="ui-eyebrow">Application Gates</div><div class="ui-h1">Integration Hub</div><div class="ui-sub">Connect external applications, manage TOTP generation status, and monitor session telemetry.</div></div><span class="ui-btn primary" style="margin-left:auto">Add Application</span></div>
+            <div class="ui-tabs"><span class="t on">Connected Apps</span><span class="t">Login History</span><span class="t">Browser Extension</span></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="ui-card"><div class="ui-row"><span class="ui-avatar">G</span><div class="ui-h2">Google Workspace</div><span class="ui-badge ok">TOTP Active</span></div><div class="ui-row"><span class="ui-eyebrow">Current TOTP Token</span><span class="ui-sub" style="margin-left:auto">Expires 30s</span></div><div class="ui-code">482 915</div><div class="timer"><i></i></div><div class="ui-row"><span class="ui-btn tag">Open Gate</span><span class="ui-btn tag">Copy Gate Link</span><span class="ui-btn tag">Edit Details</span><span class="ui-btn tag">Remove</span></div></div>
+              <div class="ui-card"><div class="ui-row"><span class="ui-avatar">A</span><div class="ui-h2">AWS Console</div><span class="ui-badge">TOTP Halted</span></div><div class="ui-sub">TOTP Generation Halted — verification tokens are paused while switched off.</div><div class="ui-badge solid">PAUSED</div><div class="ui-row"><span class="ui-btn tag">Open Gate</span><span class="ui-btn tag">Edit Details</span><span class="ui-btn tag">Remove</span></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 ─ Gate -->
+  <section class="slide" data-chapter="Web">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">WEB</span> /i/{gate_token} · public</div>
+        <h2>SecureTS gate</h2>
+        <p class="lede">The verification page a linked app redirects to — it uses the public gate token, never the TOTP secret.</p>
+        <ul class="feats">
+          <li>Title: “Sign in to <strong>[app name]</strong> – SecureTS”</li>
+          <li>Left card: app identity + <strong>First gate visit · Waiting for approval · Done</strong></li>
+          <li>Copy: “SecureTS does not sign in to this site…” — a phishing warning to users</li>
+          <li>Right pane <strong>App Preview</strong> with chip: Awaiting action / Approved / Auto-approved / Declined / Timed out</li>
+          <li>On approval: “Auto-redirecting in 2s…” + <strong>Cancel</strong></li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Continue to SecureTS check</span><span class="pill">Continue to App</span><span class="pill">Open {app}</span></div>
+      </div>
+      <div>
+        <div class="browser">
+          <div class="browser-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><div class="url">securets.app/i/gt_7f3a…</div></div>
+          <div class="browser-body">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1">
+              <div class="ui-card"><div class="ui-row"><span class="ui-avatar">G</span><div class="ui-h2">Google Workspace</div></div><div class="ui-sub">Protected by SecureTS</div><div class="ui-eyebrow" style="margin-top:6px">SecureTS Gate</div><div class="ui-h1">Waiting for approval</div><div class="ui-sub">Open the SecureTS app on your phone and choose Approve or Decline. SecureTS does not sign in to the external site.</div><div class="ui-badge ok">Contacting your device…</div></div>
+              <div class="ui-card"><div class="ui-row"><span class="ui-eyebrow">App Preview</span><span class="ui-badge" style="margin-left:auto">Waiting for approval</span></div><div class="ui-card" style="flex:1;align-items:center;justify-content:center;text-align:center"><div class="ui-h2">Waiting for approval</div><div class="ui-sub">Approve the request from the mobile app to load Google Workspace beside this login page, or decline it to keep the app blocked.</div></div><div class="ui-sub" style="color:var(--accent)">Open Google Workspace</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 ─ Subscription web -->
+  <section class="slide" data-chapter="Web">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">WEB</span> /subscription</div>
+        <h2>Subscription plans</h2>
+        <p class="lede">The billing page — displays every plan and starts Stripe checkout or opens the billing portal.</p>
+        <ul class="feats">
+          <li>Eyebrow <strong>Workspace Billing</strong>; buttons <strong>Manage Billing</strong> / <strong>Cancel Subscription</strong></li>
+          <li>4 plan cards; the active one shows a <strong>Current Plan</strong> badge + accent border</li>
+          <li>Free shows disabled <strong>Included Tier</strong>; paid tiers show <strong>Upgrade to {plan}</strong></li>
+          <li>Loading copy: “Redirecting to Stripe…” / “Opening portal…”</li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Upgrade to Pro</span><span class="pill">Manage Billing</span><span class="pill">Cancel Subscription</span></div>
+      </div>
+      <div>
+        <div class="browser">
+          <div class="browser-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><div class="url">securets.app/subscription</div></div>
+          <div class="browser-body">
+            <div class="ui-nav"><span class="bmark"><i></i>SecureTS</span><a>Dashboard</a><a>My Apps</a><a>Subscription</a><span class="grow"></span><span class="ui-avatar">AL</span></div>
+            <div class="ui-row"><div><div class="ui-eyebrow">Workspace Billing</div><div class="ui-h1">Subscription Plans</div><div class="ui-sub">Manage your application gate capacity and authentication infrastructure tier.</div></div><span class="ui-btn" style="margin-left:auto">Manage Billing</span></div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:7px">
+              <div class="ui-card"><div class="ui-h2">Free</div><div class="ui-h2" style="color:var(--accent)">$0 / month</div><div class="ui-feat">3 connected applications</div><div class="ui-feat">RFC-6238 TOTP Authenticator</div><div class="ui-feat">Out-of-band Push Approvals</div><span class="ui-btn" style="text-align:center;opacity:.55">Included Tier</span></div>
+              <div class="ui-card" style="border-color:var(--accent)"><div class="ui-row"><div class="ui-h2">Pro</div><span class="ui-badge ok" style="margin-left:auto">Current Plan</span></div><div class="ui-h2" style="color:var(--accent)">$5 / month</div><div class="ui-feat">10 connected applications</div><div class="ui-feat">Priority developer support</div><span class="ui-btn" style="text-align:center;opacity:.55">Current Plan</span></div>
+              <div class="ui-card"><div class="ui-h2">Ultra</div><div class="ui-h2" style="color:var(--accent)">$20 / month</div><div class="ui-feat">20 connected applications</div><div class="ui-feat">Advanced login telemetry</div><span class="ui-btn primary" style="text-align:center">Upgrade to Ultra</span></div>
+              <div class="ui-card"><div class="ui-h2">Ultra Plus</div><div class="ui-h2" style="color:var(--accent)">$50 / month</div><div class="ui-feat">Unlimited applications</div><div class="ui-feat">API access &amp; event webhooks</div><span class="ui-btn primary" style="text-align:center">Upgrade to Ultra Plus</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 ─ Stripe flow -->
+  <section class="slide" data-chapter="Stripe">
+    <div class="slide-inner">
+      <div class="kicker"><span class="tag">STRIPE</span> Payments &amp; billing</div>
+      <h2>End-to-end payment flow</h2>
+      <p class="lede">One controller (<span class="route">SubscriptionController</span>) drives checkout for both web and mobile, reconciles webhooks, and opens the Stripe-hosted portal.</p>
+      <div class="flow">
+        <div class="step"><div class="n">1</div><div class="txt"><b>Choose a plan</b><p>On the web (<span class="route">/subscription</span>) or the mobile Subscription tab.</p></div></div>
+        <div class="conn"></div>
+        <div class="step"><div class="n">2</div><div class="txt"><b>Request checkout</b><p><span class="route">POST /web/subscription/checkout</span> (session) or <span class="route">POST /api/subscription/checkout</span> (Sanctum) → <span class="route">createCheckoutSession()</span>.</p></div></div>
+        <div class="conn"></div>
+        <div class="step"><div class="n">3</div><div class="txt"><b>Server prepares Stripe</b><p>Reuse or create the Stripe customer, then create a Checkout Session with <b>mode = subscription</b> and metadata <span class="route">user_id</span>, <span class="route">plan</span>.</p></div></div>
+        <div class="conn"></div>
+        <div class="step"><div class="n">4</div><div class="txt"><b>User pays</b><p>Payment happens on the Stripe-hosted Checkout page — card data never touches SecureTS.</p></div></div>
+        <div class="conn"></div>
+        <div class="step"><div class="n">5</div><div class="txt"><b>Return &amp; activate</b><p>Web returns to <span class="route">/subscription/success?session_id=…</span>; mobile bounces through <span class="route">/subscription/mobile-success</span> and deep-links to <span class="route">securets://</span>. The session is verified directly with Stripe as a webhook fallback.</p></div></div>
+        <div class="conn"></div>
+        <div class="step"><div class="n">6</div><div class="txt"><b>Webhook reconciles</b><p><span class="route">POST /api/stripe/webhook</span>: <b>checkout.session.completed</b> upgrades the plan · <b>customer.subscription.deleted</b> resets to free · <b>invoice.payment_failed</b> marks past_due. Signatures verified with the webhook secret.</p></div></div>
+        <div class="conn"></div>
+        <div class="step"><div class="n">7</div><div class="txt"><b>Manage billing</b><p><span class="route">POST /web|/api/subscription/portal</span> → the Stripe-hosted portal for cancelling, updating cards, and invoices.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11 ─ Plans table -->
+  <section class="slide" data-chapter="Stripe">
+    <div class="slide-inner">
+      <div class="kicker"><span class="tag">STRIPE</span> Plan catalogue · config/stripe.php</div>
+      <h2>Plans &amp; integration limits</h2>
+      <p class="lede">Limits are enforced in the app; prices map to Stripe Price IDs supplied through environment variables.</p>
+      <table class="plans">
+        <thead><tr><th>Plan</th><th>Price</th><th>Integration limit</th><th>Feature list</th></tr></thead>
+        <tbody>
+          <tr><td class="plan">Free</td><td class="price">$0 / month</td><td>3 apps</td><td>RFC-6238 TOTP · Out-of-band Push Approvals</td></tr>
+          <tr><td class="plan">Pro</td><td class="price">$5 / month</td><td>10 apps</td><td>+ Priority developer support</td></tr>
+          <tr><td class="plan">Ultra</td><td class="price">$20 / month</td><td>20 apps</td><td>+ Advanced login telemetry</td></tr>
+          <tr><td class="plan">Ultra Plus</td><td class="price">$50 / month</td><td>Unlimited</td><td>+ API access &amp; event webhooks · Dedicated account engineer</td></tr>
+        </tbody>
+      </table>
+      <div class="label-mini">Env wiring</div>
+      <ul class="feats">
+        <li><span class="route">STRIPE_PRICE_PRO</span> · <span class="route">STRIPE_PRICE_ULTRA</span> · <span class="route">STRIPE_PRICE_ULTRA_PLUS</span></li>
+        <li>Mobile copy mirrors this: “Up to 3/10/20 integrations” · “TOTP Authenticator · Push Notifications · Priority support · Advanced analytics”</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 12 ─ Profile -->
+  <section class="slide" data-chapter="Web">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">WEB</span> /profile</div>
+        <h2>Profile details</h2>
+        <p class="lede">Manage personal details, credentials, and account status.</p>
+        <ul class="feats">
+          <li>Eyebrow <strong>Account Profile</strong>; summary badge shows name + “— SecureThreatShield account”</li>
+          <li><strong>Account Information</strong> — Display name · Email address → <strong>Save Changes</strong></li>
+          <li><strong>Update Password</strong> — Current · New · Confirm new → <strong>Update Password</strong></li>
+          <li><strong>Archive Account</strong> — reactivate anytime by logging back in</li>
+          <li>Archive modal requires your current password → <strong>Confirm Archive</strong></li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Save Changes</span><span class="pill">Update Password</span><span class="pill">Archive Account</span></div>
+      </div>
+      <div>
+        <div class="browser">
+          <div class="browser-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><div class="url">securets.app/profile</div></div>
+          <div class="browser-body">
+            <div class="ui-nav"><span class="bmark"><i></i>SecureTS</span><a>Dashboard</a><a>My Apps</a><a>Subscription</a><span class="grow"></span><span class="ui-avatar">AL</span></div>
+            <div class="ui-row"><span class="ui-avatar" style="width:30px;height:30px">AL</span><div><div class="ui-h2">Ada Lovelace</div><div class="ui-sub">ada@company.com — SecureThreatShield account</div></div></div>
+            <div class="ui-card"><div class="ui-h2">Account Information</div><div class="ui-row"><div style="flex:1"><div class="ui-label">Display name</div><div class="ui-input">Ada Lovelace</div></div><div style="flex:1"><div class="ui-label">Email address</div><div class="ui-input">ada@company.com</div></div></div><span class="ui-btn primary" style="width:max-content">Save Changes</span></div>
+            <div class="ui-card"><div class="ui-h2">Update Password</div><div class="ui-row"><div style="flex:1"><div class="ui-input"><span class="ph">Current password</span></div></div><div style="flex:1"><div class="ui-input"><span class="ph">New password</span></div></div><div style="flex:1"><div class="ui-input"><span class="ph">Confirm new password</span></div></div></div><span class="ui-btn" style="width:max-content">Update Password</span></div>
+          </div>
+        </div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13 ─ Settings -->
+  <section class="slide" data-chapter="Web">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">WEB</span> /settings</div>
+        <h2>Settings</h2>
+        <p class="lede">Account preferences, security telemetry, and paired-device management.</p>
+        <ul class="feats">
+          <li>Card <strong>Account Security &amp; Protection</strong> with 3 tiles</li>
+          <li><strong>Protection Status: Active</strong> · <strong>Paired Mobile Devices</strong> · <strong>Active Integrations</strong> (links to the hub)</li>
+          <li><strong>Paired Devices</strong> list — “Last active: …” with <strong>Revoke</strong></li>
+          <li>Toggles: <strong>Email Security Alerts</strong> · <strong>Mobile Push Notifications</strong> → <strong>Save Preferences</strong></li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Save Preferences</span><span class="pill">Revoke</span></div>
+      </div>
+      <div>
+        <div class="browser">
+          <div class="browser-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><div class="url">securets.app/settings</div></div>
+          <div class="browser-body">
+            <div class="ui-nav"><span class="bmark"><i></i>SecureTS</span><a>Dashboard</a><a>My Apps</a><a>Subscription</a><span class="grow"></span><span class="ui-avatar">AL</span></div>
+            <div class="ui-eyebrow">Workspace Configuration</div>
+            <div class="ui-h1">Settings</div>
+            <div class="ui-card"><div class="ui-h2">Account Security &amp; Protection</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px"><div class="ui-stat"><span class="k">Protection Status</span><span class="v" style="font-size:14px;color:var(--accent)">Active</span></div><div class="ui-stat"><span class="k">Paired Mobile Devices</span><span class="v" style="font-size:14px">2 devices</span></div><div class="ui-stat"><span class="k">Active Integrations</span><span class="v" style="font-size:14px">4 apps →</span></div></div></div>
+            <div class="ui-card"><div class="ui-h2">Paired Devices</div><div class="ui-row"><span class="ui-avatar">iP</span><div class="ui-sub">iPhone 15 Pro · Last active: 2m ago</div><span class="ui-btn tag" style="margin-left:auto">Revoke</span></div></div>
+            <div class="ui-card"><div class="ui-h2">Notification Preferences</div><div class="ui-row"><div class="ui-sub">Email Security Alerts</div><span class="ui-toggle on"><i></i></span></div><div class="ui-row"><div class="ui-sub">Mobile Push Notifications</div><span class="ui-toggle on"><i></i></span></div></div>
+          </div>
+        </div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 14 ─ Auth Simulator -->
+  <section class="slide" data-chapter="Web">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">WEB</span> Livewire · live demo</div>
+        <h2>Dual-device auth simulator</h2>
+        <p class="lede">An interactive sandbox that shows the desktop + phone handshake side by side.</p>
+        <ul class="feats">
+          <li>Desktop-browser mockup beside a realistic phone mockup</li>
+          <li>Mode tabs: <strong>1. Dual-Device Login · 2. Enclave Pairing · 3. Threat Interception</strong></li>
+          <li>Shows challenge codes, latency metrics, and ECDSA P-256 attestation</li>
+          <li>Phishing scenario surfaces attacker IP &amp; location for quarantine</li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Send Confirmation Request</span><span class="pill">Approve (FaceID)</span><span class="pill">Deny</span><span class="pill">Scan &amp; Bind Enclave Key</span><span class="pill">Block &amp; Quarantine IP</span></div>
+      </div>
+      <div>
+        <div class="browser">
+          <div class="browser-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><div class="url">securets.app — auth simulator</div></div>
+          <div class="browser-body">
+            <div class="ui-tabs"><span class="t on">1. Dual-Device Login</span><span class="t">2. Enclave Pairing</span><span class="t">3. Threat Interception</span></div>
+            <div class="ui-h2">Experience Dual-Device Authentication</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;flex:1">
+              <div class="ui-card"><div class="ui-eyebrow">Desktop session</div><div class="ui-sub">Awaiting confirmation from your paired device.</div><div class="ui-code" style="font-size:15px">CH-8F42</div><span class="ui-btn primary" style="text-align:center">Send Confirmation Request</span></div>
+              <div class="ui-card" style="align-items:stretch"><div class="ui-eyebrow">Mobile authenticator</div><div class="ui-h2">Sign-in request</div><div class="ui-sub">Google Workspace · 192.0.2.14</div><div class="ui-row"><span class="ui-btn primary" style="flex:1;text-align:center">Approve (FaceID)</span><span class="ui-btn" style="flex:1;text-align:center">Deny</span></div><div class="ui-badge ok" style="margin-top:auto">Attested · ECDSA P-256</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 15 ─ Waitlist -->
+  <section class="slide" data-chapter="Web">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">WEB</span> Livewire · early access</div>
+        <h2>Request early access &amp; SDK</h2>
+        <p class="lede">Captures developer-preview sign-ups from the landing page.</p>
+        <ul class="feats">
+          <li>Fields: <strong>Work Email · Your Role · Team Size · Planned Use Case</strong></li>
+          <li>Submit → success card with a <strong>VIP Queue Position</strong> and a referral code</li>
+          <li>Trust badges: “Zero Spam Guarantee” and “Developer SDK Included”</li>
+          <li>“Register another team member” resets the form</li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Join VIP Priority Waitlist</span><span class="pill">Register another team member</span></div>
+      </div>
+      <div>
+        <div class="browser">
+          <div class="browser-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><div class="url">securets.app/#waitlist</div></div>
+          <div class="browser-body">
+            <div class="ui-card" style="max-width:340px;margin:6px auto 0;width:100%">
+              <div class="ui-h1">Request Early Access &amp; SDK</div>
+              <div class="ui-label">Work Email</div>
+              <div class="ui-input"><span class="ph">you@company.com</span></div>
+              <div class="ui-row"><div style="flex:1"><div class="ui-label">Your Role</div><div class="ui-input">Developer</div></div><div style="flex:1"><div class="ui-label">Team Size</div><div class="ui-input">2–10</div></div></div>
+              <div class="ui-label">Planned Use Case</div>
+              <div class="ui-input" style="height:44px">Protecting an admin dashboard with push approvals.</div>
+              <span class="ui-btn primary" style="text-align:center">Join VIP Priority Waitlist</span>
+              <div class="ui-row"><span class="ui-badge ok">VIP Queue Position: #1247</span><span class="ui-badge">Priority Enabled</span></div>
+              <div class="ui-note">Zero Spam Guarantee · Developer SDK Included</div>
+            </div>
+          </div>
+        </div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 16 ─ Mobile splash -->
+  <section class="slide" data-chapter="Mobile">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">MOBILE</span> launch</div>
+        <h2>Splash</h2>
+        <p class="lede">A ~2.8s animated brand screen shown on every cold launch.</p>
+        <ul class="feats">
+          <li>Centered SecureTS logo inside a pulsing glow ring</li>
+          <li>Fade-in + spring scale entrance, fade-out + scale-up exit</li>
+          <li>No interaction — auto-advances to onboarding or the dashboard</li>
+        </ul>
+      </div>
+      <div>
+        <div class="phone"><div class="phone-body" style="align-items:center;justify-content:center">
+          <div class="ui-card" style="width:84px;height:84px;border-radius:22px;align-items:center;justify-content:center;border-color:var(--accent)"><div class="ui-h1" style="color:var(--accent)">S</div></div>
+          <div class="ui-sub" style="margin-top:12px">SecureTS ThreatShield</div>
+        </div></div>
+        <div class="frame-cap">Mockup — schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 17 ─ Onboarding -->
+  <section class="slide" data-chapter="Mobile">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">MOBILE</span> first run</div>
+        <h2>Onboarding carousel</h2>
+        <p class="lede">A 4-slide introduction shown only on the first launch; the completion flag is saved locally.</p>
+        <ul class="feats">
+          <li>Titles: <strong>Welcome to SecureTS · MFA Protection · Zero Passwords · Phishing Immune</strong></li>
+          <li>Tags: <span class="route">01 // CORE_PLATFORM</span> … <span class="route">04 // DEVICE_BOUND</span></li>
+          <li>Top bar: logo, page dots, step pill (“1 / 4”)</li>
+          <li>Footer button: <strong>Next</strong> → <strong>Get Started</strong></li>
+        </ul>
+      </div>
+      <div>
+        <div class="phone"><div class="phone-body">
+          <div class="ui-row"><span class="ui-avatar">S</span><span class="ui-badge" style="margin-left:auto">1 / 4</span></div>
+          <div class="ui-card" style="flex:1;justify-content:center;gap:9px"><div class="ui-badge ok">01 // CORE_PLATFORM</div><div class="ui-h1">Welcome to SecureTS</div><div class="ui-divider"><span></span></div><div class="ui-sub">SecureTS ThreatShield is a cutting-edge Multi-Factor Authentication platform that keeps all your linked accounts protected from modern threats.</div></div>
+          <span class="ui-btn primary" style="text-align:center;padding:10px">Next</span>
+          <div class="ui-row" style="justify-content:center;gap:5px"><span class="ui-badge ok">•</span><span class="ui-badge">•</span><span class="ui-badge">•</span><span class="ui-badge">•</span></div>
+        </div></div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 18 ─ Mobile login -->
+  <section class="slide" data-chapter="Mobile">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">MOBILE</span> sign in</div>
+        <h2>Sign In sheet</h2>
+        <p class="lede">A bottom-sheet modal openable from any tab when the user isn’t signed in.</p>
+        <ul class="feats">
+          <li>Title <strong>Sign In to SecureTS</strong> · “Required to access your integrations”</li>
+          <li>Fields labelled <strong>EMAIL</strong> and <strong>PASSWORD</strong> with show / hide</li>
+          <li><strong>OR</strong> divider → <strong>Continue with Google</strong> (badge “G”)</li>
+          <li>Session note + <strong>Cancel</strong></li>
+          <li>Token stored in <span class="route">expo-secure-store</span></li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Sign In</span><span class="pill">Continue with Google</span><span class="pill">Cancel</span></div>
+      </div>
+      <div>
+        <div class="phone"><div class="phone-body" style="justify-content:center">
+          <div class="ui-h1" style="text-align:center">Sign In to SecureTS</div>
+          <div class="ui-sub" style="text-align:center">Required to access your integrations</div>
+          <div class="ui-label">EMAIL</div>
+          <div class="ui-input"><span class="ph">you@example.com</span></div>
+          <div class="ui-label">PASSWORD</div>
+          <div class="ui-input"><span class="ph">••••••••</span></div>
+          <span class="ui-btn primary" style="text-align:center;padding:9px">Sign In</span>
+          <div class="ui-divider"><span></span>OR<span></span></div>
+          <span class="ui-btn" style="text-align:center">Continue with Google</span>
+          <div class="ui-note" style="text-align:center">Your SecureTS session stays signed in for up to 4 hours after the app closes.</div>
+          <div class="ui-sub" style="text-align:center;margin-top:6px">Cancel</div>
+        </div></div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 19 ─ Mobile home -->
+  <section class="slide" data-chapter="Mobile">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">MOBILE</span> home tab</div>
+        <h2>Home dashboard</h2>
+        <p class="lede">The main app shell with a 5-tab bottom navigation, protection stats, and live approvals.</p>
+        <ul class="feats">
+          <li>Tabs: <strong>Home · Apps · Alerts · Subscription · Settings</strong></li>
+          <li>Stat tiles: Protection Status · Threats Blocked · Integrated Apps · Alerts</li>
+          <li>Status panel: <strong>All Systems Operational</strong> — “ThreatShield is actively monitoring your account. No threats detected.”</li>
+          <li><strong>Recent Alerts</strong> with <strong>View All</strong></li>
+          <li>Approval popup titled <strong>Login request</strong> with Approve / Decline</li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Approve</span><span class="pill">Decline</span><span class="pill">Review</span><span class="pill">View All</span></div>
+      </div>
+      <div>
+        <div class="phone"><div class="phone-body">
+          <div class="ui-row"><span class="bmark" style="color:var(--text);font-weight:600;display:flex;gap:6px;align-items:center"><i style="width:14px;height:14px;border:1px solid var(--accent);border-radius:4px;display:inline-block"></i>SecureTS</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+            <div class="ui-stat"><span class="k">Protection Status</span><span class="v" style="font-size:13px;color:var(--accent)">Active</span></div>
+            <div class="ui-stat"><span class="k">Threats Blocked</span><span class="v">7</span></div>
+            <div class="ui-stat"><span class="k">Integrated Apps</span><span class="v">4</span></div>
+            <div class="ui-stat"><span class="k">Alerts</span><span class="v">1</span></div>
+          </div>
+          <div class="ui-card"><div class="ui-h2">All Systems Operational</div><div class="ui-sub">ThreatShield is actively monitoring your account. No threats detected.</div></div>
+          <div class="ui-row"><div class="ui-h2">Recent Alerts</div><span class="ui-sub" style="margin-left:auto;color:var(--accent)">View All</span></div>
+          <div class="ui-card" style="padding:9px"><div class="ui-row"><span class="ui-avatar">G</span><div class="ui-sub">Google Workspace · login request</div><span class="ui-badge" style="margin-left:auto">pending</span></div></div>
+          <div class="ui-tabbar"><span class="tb on"><span class="ic"></span>Home</span><span class="tb"><span class="ic"></span>Apps</span><span class="tb"><span class="ic"></span>Alerts</span><span class="tb"><span class="ic"></span>Subscription</span><span class="tb"><span class="ic"></span>Settings</span></div>
+        </div></div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 20 ─ Mobile My Apps -->
+  <section class="slide" data-chapter="Mobile">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">MOBILE</span> apps tab</div>
+        <h2>My Apps</h2>
+        <p class="lede">Manage connected apps with live TOTP codes — the mobile twin of the web hub.</p>
+        <ul class="feats">
+          <li>Header <strong>My Apps</strong> + <strong>+ Add App</strong></li>
+          <li>Cards show <strong>TOTP CODE</strong>, a 6-digit value, and an “Expires {n}s” timer (or “Paused”)</li>
+          <li>Actions: <strong>Edit Details</strong> · <strong>Remove</strong>; active toggle per app</li>
+          <li>A <strong>403 upgrade_required</strong> opens the Upgrade prompt instead of an alert</li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">+ Add App</span><span class="pill">Edit Details</span><span class="pill">Remove</span></div>
+      </div>
+      <div>
+        <div class="phone"><div class="phone-body">
+          <div class="ui-row"><div class="ui-h1">My Apps</div><span class="ui-btn primary" style="margin-left:auto">+ Add App</span></div>
+          <div class="ui-card"><div class="ui-row"><span class="ui-avatar">G</span><div class="ui-h2">Google Workspace</div><span class="ui-toggle on"><i></i></span></div><div class="ui-row"><span class="ui-eyebrow">TOTP CODE</span><span class="ui-sub" style="margin-left:auto">Expires 23s</span></div><div class="ui-code">482 915</div><div class="timer"><i></i></div><div class="ui-row"><span class="ui-btn tag">Edit Details</span><span class="ui-btn tag">Remove</span></div></div>
+          <div class="ui-card"><div class="ui-row"><span class="ui-avatar">A</span><div class="ui-h2">AWS Console</div><span class="ui-toggle"><i></i></span></div><div class="ui-row"><span class="ui-eyebrow">TOTP CODE</span><span class="ui-sub" style="margin-left:auto">Paused</span></div><div class="ui-code" style="color:var(--muted)">──────</div><div class="timer"><i style="width:0"></i></div><div class="ui-row"><span class="ui-btn tag">Edit Details</span><span class="ui-btn tag">Remove</span></div></div>
+          <div class="ui-tabbar"><span class="tb"><span class="ic"></span>Home</span><span class="tb on"><span class="ic"></span>Apps</span><span class="tb"><span class="ic"></span>Alerts</span><span class="tb"><span class="ic"></span>Subscription</span><span class="tb"><span class="ic"></span>Settings</span></div>
+        </div></div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 21 ─ Mobile notifications -->
+  <section class="slide" data-chapter="Mobile">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">MOBILE</span> alerts tab</div>
+        <h2>Notifications</h2>
+        <p class="lede">The approval hub — pending login requests on top, history below.</p>
+        <ul class="feats">
+          <li>Tabs: <strong>Approvals (1) · Login History</strong>; header button <strong>Refresh</strong></li>
+          <li>Pending card: app, device + timestamp, “IP: …” with <strong>✓ Approve</strong> / <strong>✕ Decline</strong></li>
+          <li>History cards with a status badge (pending / approved / declined / auto) + <strong>Archive</strong> / <strong>Delete</strong></li>
+          <li>Real-time via <strong>Laravel Reverb</strong> WebSocket with a 15s polling fallback</li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Approve</span><span class="pill">Decline</span><span class="pill">Refresh</span><span class="pill">Archive</span><span class="pill">Delete</span></div>
+      </div>
+      <div>
+        <div class="phone"><div class="phone-body">
+          <div class="ui-row"><div class="ui-h1">Notifications</div><span class="ui-btn" style="margin-left:auto">Refresh</span></div>
+          <div class="ui-tabs"><span class="t on">Approvals (1)</span><span class="t">Login History</span></div>
+          <div class="ui-card"><div class="ui-row"><span class="ui-avatar">G</span><div class="ui-h2">Google Workspace</div><span class="ui-badge" style="margin-left:auto">pending</span></div><div class="ui-sub">iPhone 15 Pro · 2m ago · IP: 192.0.2.14</div><div class="ui-row"><span class="ui-btn primary" style="flex:1;text-align:center">✓ Approve</span><span class="ui-btn" style="flex:1;text-align:center">✕ Decline</span></div></div>
+          <div class="ui-card" style="padding:9px"><div class="ui-row"><span class="ui-avatar">A</span><div class="ui-sub">AWS Console · 1h ago</div><span class="ui-badge ok" style="margin-left:auto">approved</span></div></div>
+          <div class="ui-tabbar"><span class="tb"><span class="ic"></span>Home</span><span class="tb"><span class="ic"></span>Apps</span><span class="tb on"><span class="ic"></span>Alerts</span><span class="tb"><span class="ic"></span>Subscription</span><span class="tb"><span class="ic"></span>Settings</span></div>
+        </div></div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 22 ─ Mobile settings -->
+  <section class="slide" data-chapter="Mobile">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">MOBILE</span> settings tab</div>
+        <h2>Settings</h2>
+        <p class="lede">Profile, security preferences, and sign-out — works signed-in or as a guest.</p>
+        <ul class="feats">
+          <li>Section <strong>Profile</strong>: avatar, name, email; row <strong>Change Password</strong></li>
+          <li>Section <strong>Preferences</strong>: <strong>Biometric App Lock</strong> — “Require Face ID / fingerprint on launch”</li>
+          <li><strong>Auto-Lock Timer</strong> cycles: Immediately · 1 minute · 5 minutes · 15 minutes</li>
+          <li><strong>Log Out</strong>; guest card “You’re not signed in” → <strong>Sign In to SecureTS</strong></li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill">Log Out</span><span class="pill">Sign In to SecureTS</span></div>
+      </div>
+      <div>
+        <div class="phone"><div class="phone-body">
+          <div class="ui-h1">Settings</div>
+          <div class="ui-eyebrow">Profile</div>
+          <div class="ui-card"><div class="ui-row"><span class="ui-avatar" style="width:30px;height:30px">AL</span><div><div class="ui-h2">Ada Lovelace</div><div class="ui-sub">ada@company.com</div></div></div><div class="ui-row"><div class="ui-sub">Change Password</div><span class="ui-badge" style="margin-left:auto">Web portal</span></div></div>
+          <div class="ui-eyebrow">Preferences</div>
+          <div class="ui-card"><div class="ui-row"><div><div class="ui-h2">Biometric App Lock</div><div class="ui-sub">Require Face ID / fingerprint on launch</div></div><span class="ui-toggle on"><i></i></span></div><div class="ui-row"><div><div class="ui-h2">Auto-Lock Timer</div><div class="ui-sub">Lock after inactivity</div></div><span class="ui-badge" style="margin-left:auto">5 minutes</span></div></div>
+          <span class="ui-btn" style="text-align:center;color:var(--muted)">Log Out</span>
+          <div class="ui-tabbar"><span class="tb"><span class="ic"></span>Home</span><span class="tb"><span class="ic"></span>Apps</span><span class="tb"><span class="ic"></span>Alerts</span><span class="tb"><span class="ic"></span>Subscription</span><span class="tb on"><span class="ic"></span>Settings</span></div>
+        </div></div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 23 ─ Mobile subscription -->
+  <section class="slide" data-chapter="Mobile">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">MOBILE</span> subscription tab</div>
+        <h2>Subscription plans</h2>
+        <p class="lede">Pricing and upgrades on mobile, wrapped around the same Stripe checkout.</p>
+        <ul class="feats">
+          <li>Title <strong>Subscription Plans</strong> · “Choose the plan that fits your security needs.”</li>
+          <li>Four cards with a <strong>Current Plan</strong> badge and an accent bar; <strong>Manage Billing</strong> when paid</li>
+          <li>Mobile feature copy: “Up to N integrations · TOTP Authenticator · Push Notifications · Priority support · Advanced analytics”</li>
+          <li>Hitting the plan limit raises the <strong>Plan Limit Reached</strong> bottom sheet → <strong>View Plans →</strong> / <strong>Maybe Later</strong></li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Upgrade to Pro</span><span class="pill">Manage Billing</span><span class="pill">View Plans</span><span class="pill">Maybe Later</span></div>
+      </div>
+      <div>
+        <div class="phone"><div class="phone-body">
+          <div class="ui-row"><div class="ui-h1">Subscription Plans</div><span class="ui-btn" style="margin-left:auto">Manage Billing</span></div>
+          <div class="ui-sub">Choose the plan that fits your security needs.</div>
+          <div class="ui-card" style="border-color:var(--accent)"><div class="ui-row"><div class="ui-h2">Free</div><span class="ui-badge ok" style="margin-left:auto">✓ Current Plan</span></div><div class="ui-h2" style="color:var(--accent)">$0 / month</div><div class="ui-sub">3 integrations</div><div class="ui-feat">TOTP Authenticator</div><span class="ui-btn" style="text-align:center;opacity:.55">✓ Active</span></div>
+          <div class="ui-card"><div class="ui-h2">Pro</div><div class="ui-h2" style="color:var(--accent)">$5 / month</div><div class="ui-sub">10 integrations</div><div class="ui-feat">Priority support</div><span class="ui-btn primary" style="text-align:center">Upgrade to Pro</span></div>
+          <div class="ui-tabbar"><span class="tb"><span class="ic"></span>Home</span><span class="tb"><span class="ic"></span>Apps</span><span class="tb"><span class="ic"></span>Alerts</span><span class="tb on"><span class="ic"></span>Subscription</span><span class="tb"><span class="ic"></span>Settings</span></div>
+        </div></div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 24 ─ Admin login -->
+  <section class="slide" data-chapter="Admin">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">ADMIN</span> console · login</div>
+        <h2>Admin sign in</h2>
+        <p class="lede">A separate credential gate for SecureTS administrators.</p>
+        <ul class="feats">
+          <li>Eyebrow <span class="route">SECURETHREATSHIELD / ADMIN</span></li>
+          <li>Email + Password fields on a centered dark card</li>
+          <li>Errors: 422 → “These credentials do not match an administrator account.” · 429 → “Too many attempts.” · other → “Admin server unavailable.”</li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill solid">Sign in</span></div>
+      </div>
+      <div>
+        <div class="phone"><div class="phone-body" style="justify-content:center">
+          <div class="ui-eyebrow">SECURETHREATSHIELD / ADMIN</div>
+          <div class="ui-h1">Sign in</div>
+          <div class="ui-input"><span class="ph">Email</span></div>
+          <div class="ui-input"><span class="ph">Password</span></div>
+          <span class="ui-btn primary" style="text-align:center;padding:9px">Sign in</span>
+        </div></div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 25 ─ Admin dashboard -->
+  <section class="slide" data-chapter="Admin">
+    <div class="slide-inner split wide">
+      <div>
+        <div class="kicker"><span class="tag">ADMIN</span> console · dashboard</div>
+        <h2>Admin dashboard</h2>
+        <p class="lede">Platform-wide metrics and a live list of compromised devices.</p>
+        <ul class="feats">
+          <li>Header title + live status pill (CONNECTING / ONLINE) with an accent dot</li>
+          <li>Metric tiles: <strong>USERS · SESSIONS · DEVICES</strong></li>
+          <li>Section <strong>CURRENT COMPROMISE ALERTS</strong> — “Live device records requiring admin attention”</li>
+          <li>Alert cards: device, status, owner, location; empty state “No compromised devices reported”</li>
+          <li>Pull-to-refresh; <strong>Sign out</strong></li>
+        </ul>
+        <div class="label-mini">Actions</div>
+        <div class="actions"><span class="pill">Sign out</span><span class="pill">Refresh</span></div>
+      </div>
+      <div>
+        <div class="phone"><div class="phone-body">
+          <div class="ui-eyebrow">SECURETHREATSHIELD / ADMIN</div>
+          <div class="ui-row"><div class="ui-h1">Admin Dashboard</div><span class="ui-badge ok" style="margin-left:auto">ONLINE</span></div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px">
+            <div class="ui-stat"><span class="k">USERS</span><span class="v">1,204</span></div>
+            <div class="ui-stat"><span class="k">SESSIONS</span><span class="v">318</span></div>
+            <div class="ui-stat"><span class="k">DEVICES</span><span class="v">642</span></div>
+          </div>
+          <div class="ui-row"><span class="ui-eyebrow">CURRENT COMPROMISE ALERTS</span><span class="ui-badge" style="margin-left:auto">2</span></div>
+          <div class="ui-sub">Live device records requiring admin attention</div>
+          <div class="ui-card" style="padding:9px;border-color:rgba(139,75,97,.6)"><div class="ui-row"><span class="ui-avatar">iP</span><div class="ui-h2">iPhone 15 Pro</div><span class="ui-badge" style="margin-left:auto">compromised</span></div><div class="ui-sub">Owner: ada@company.com · San Francisco, CA</div></div>
+          <div class="ui-card" style="padding:9px;border-color:rgba(139,75,97,.6)"><div class="ui-row"><span class="ui-avatar">PX</span><div class="ui-h2">Pixel 8</div><span class="ui-badge" style="margin-left:auto">quarantined</span></div><div class="ui-sub">Owner: grace@company.com · Berlin, DE</div></div>
+          <span class="ui-btn" style="text-align:center;color:var(--muted);margin-top:auto">Sign out</span>
+        </div></div>
+        <div class="frame-cap">Mockup — real UI text, schematic layout</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 26 ─ Closing -->
+  <section class="slide" data-chapter="Overview">
+    <div class="slide-inner" style="text-align:center">
+      <div class="kicker" style="justify-content:center"><span class="tag">END</span> Walkthrough complete</div>
+      <h1 style="max-width:none">Every surface, one shield.</h1>
+      <p class="lede" style="margin:0 auto 6px">Landing through billing — the whole SecureTS experience, web, mobile, and admin.</p>
+      <div class="summary-grid">
+        <div class="stat"><div class="big">15</div><div class="cap">Web views</div></div>
+        <div class="stat"><div class="big">9</div><div class="cap">Mobile screens</div></div>
+        <div class="stat"><div class="big">2</div><div class="cap">Admin screens</div></div>
+        <div class="stat"><div class="big">4</div><div class="cap">Stripe plans</div></div>
+      </div>
+      <p class="lede" style="margin:22px auto 0;font-size:14px">
+        Stack: Laravel 13 · Livewire 4 · Tailwind · Sanctum · Reverb · Expo / React Native · Stripe.
+      </p>
+    </div>
+  </section>
+
+</div>
+
+<div class="hint">
+  <span><kbd>&larr;</kbd> <kbd>&rarr;</kbd> navigate</span>
+  <span><kbd>Space</kbd> play / pause</span>
+  <span><kbd>F</kbd> fullscreen</span>
+</div>
+
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var total = slides.length;
+  var i = 0, playing = false, DURATION = 7000, elapsed = 0, last = 0, rafId = null;
+
+  var progressFill = document.getElementById('progress');
+  var curEl = document.getElementById('cur');
+  var totalEl = document.getElementById('total');
+  var chapterEl = document.getElementById('chapter');
+  var playBtn = document.getElementById('playBtn');
+  var fsBtn = document.getElementById('fsBtn');
+
+  totalEl.textContent = total;
+
+  function render(){
+    slides.forEach(function(s, idx){ s.classList.toggle('active', idx === i); });
+    curEl.textContent = i + 1;
+    chapterEl.textContent = slides[i].getAttribute('data-chapter') || 'Walkthrough';
+    if (slides[i].scrollTop) slides[i].scrollTop = 0;
+    progressFill.style.width = '0%';
+  }
+  function go(n){
+    var next = (n + total) % total;
+    if (next === i) return;
+    i = next; elapsed = 0; render();
+  }
+  function tick(ts){
+    if (!playing) return;
+    if (!last) last = ts;
+    elapsed += (ts - last); last = ts;
+    var pct = Math.min(100, (elapsed / DURATION) * 100);
+    progressFill.style.width = pct + '%';
+    if (elapsed >= DURATION){ elapsed = 0; progressFill.style.width = '0%'; go(i + 1); }
+    rafId = requestAnimationFrame(tick);
+  }
+  function setPlaying(v){
+    playing = v; playBtn.textContent = playing ? 'Pause' : 'Play'; last = 0;
+    if (playing){ if (rafId) cancelAnimationFrame(rafId); rafId = requestAnimationFrame(tick); }
+    else { if (rafId) cancelAnimationFrame(rafId); rafId = null; }
+  }
+  playBtn.addEventListener('click', function(){ setPlaying(!playing); });
+  fsBtn.addEventListener('click', function(){
+    if (!document.fullscreenElement){ document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); }
+    else { document.exitFullscreen && document.exitFullscreen(); }
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowRight' || e.key === 'PageDown'){ e.preventDefault(); go(i + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp'){ e.preventDefault(); go(i - 1); }
+    else if (e.key === 'Home'){ e.preventDefault(); go(0); }
+    else if (e.key === 'End'){ e.preventDefault(); go(total - 1); }
+    else if (e.key === ' '){ e.preventDefault(); setPlaying(!playing); }
+    else if (e.key === 'f' || e.key === 'F'){
+      if (!document.fullscreenElement){ document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); }
+      else { document.exitFullscreen && document.exitFullscreen(); }
+    }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
