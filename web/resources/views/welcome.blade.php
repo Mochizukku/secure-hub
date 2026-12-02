@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>SecureTS – ThreatShield</title>
-    <meta name="description" content="SecureTS ThreatShield – Multi-Factor Authentication and threat protection platform. Fast, secure, and passwordless.">
+    <meta name="description" content="SecureTS ThreatShield – sign-in protection for small and growing businesses. Approve logins from your phone and keep your accounts safe.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -42,15 +42,15 @@
         <main class="flex-1 flex flex-col items-center justify-center px-6 py-20">
             <section id="about" class="w-full max-w-3xl text-center">
                 <h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-tight mb-4">
-                    Developer-First ThreatShield Authentication
+                    Keep Your Business Accounts Safe
                 </h1>
 
                 <p class="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto leading-relaxed mb-4">
-                    SecureTS ThreatShield is a modern multi-factor authentication and session defense platform engineered for high-assurance applications. Protect sensitive endpoints, administrative dashboards, and user workflows with drop-in verification gates that eliminate credential theft and session hijacking.
+                    SecureTS ThreatShield protects the tools your business runs on. Every time someone signs in to your shop, booking system, or admin dashboard, you or your staff approve it from your phone, so a stolen password is never enough to get in.
                 </p>
 
                 <p class="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto leading-relaxed mb-8">
-                    Built for developers who need real-time out-of-band mobile push approvals, RFC-compliant TOTP verification, and granular threat telemetry without maintaining complex cryptographic infrastructure.
+                    Set it up in minutes, with no security team and no technical know-how. Approve sign-ins with one tap, use 6-digit codes as a backup, and see who tried to get in and when.
                 </p>
 
                 <div class="flex items-center justify-center gap-3 flex-wrap">
@@ -70,19 +70,19 @@
             <div id="features" class="w-full max-w-4xl grid grid-cols-2 sm:grid-cols-4 gap-3 mt-14">
                 <div class="bg-[#1C2236] border border-gray-700/50 rounded-lg p-4 text-left">
                     <div class="text-sm font-mono font-semibold text-[#00BBFF] mb-1">&lt; 500ms</div>
-                    <div class="text-xs text-slate-400">Global Verification Latency</div>
+                    <div class="text-xs text-slate-400">Sign-in approvals arrive in under a second</div>
                 </div>
                 <div class="bg-[#1C2236] border border-gray-700/50 rounded-lg p-4 text-left">
                     <div class="text-sm font-mono font-semibold text-white mb-1">Zero-Secret</div>
-                    <div class="text-xs text-slate-400">Isolated Gate Token Architecture</div>
+                    <div class="text-xs text-slate-400">Your secret keys never leave our servers</div>
                 </div>
                 <div class="bg-[#1C2236] border border-gray-700/50 rounded-lg p-4 text-left">
                     <div class="text-sm font-mono font-semibold text-white mb-1">99.99%</div>
-                    <div class="text-xs text-slate-400">Challenge Delivery Uptime</div>
+                    <div class="text-xs text-slate-400">Uptime, so your team is never locked out</div>
                 </div>
                 <div class="bg-[#1C2236] border border-gray-700/50 rounded-lg p-4 text-left">
                     <div class="text-sm font-mono font-semibold text-[#00BBFF] mb-1">Phishing-Immune</div>
-                    <div class="text-xs text-slate-400">Out-of-Band Session Defense</div>
+                    <div class="text-xs text-slate-400">Fake login pages can't steal access</div>
                 </div>
             </div>
 
@@ -90,11 +90,11 @@
             <section class="w-full max-w-4xl mt-16">
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-2">
                     <div>
-                        <span class="text-xs font-mono uppercase tracking-wider text-[#00BBFF]">Core Capabilities</span>
-                        <h2 class="text-xl font-semibold text-white tracking-tight mt-1">Built for High-Assurance Verification</h2>
+                        <span class="text-xs font-mono uppercase tracking-wider text-[#00BBFF]">What You Get</span>
+                        <h2 class="text-xl font-semibold text-white tracking-tight mt-1">Security Built for Business Owners</h2>
                     </div>
                     <p class="text-xs text-slate-400 max-w-md">
-                        Comprehensive two-factor authentication primitives, automated anomaly detection, and tamper-evident session controls designed to safeguard every authentication request.
+                        Everything you need to stop account takeovers, protect customer data, and keep your team working, without hiring an IT department.
                     </p>
                 </div>
 
@@ -109,7 +109,7 @@
                             </div>
                             <h3 class="text-sm font-semibold text-white mb-1.5">Mobile Push Approvals</h3>
                             <p class="text-xs text-slate-400 leading-relaxed">
-                                Approve or deny sign-in attempts in real time from the ThreatShield mobile authenticator with contextual request metadata and instant synchronization.
+                                Get a notification the moment someone signs in to your business apps. Tap Approve or Deny and see where the request came from.
                             </p>
                         </div>
                         <div class="mt-4 pt-3 border-t border-gray-700/50 flex items-center justify-between text-[11px] font-mono text-slate-400">
@@ -126,9 +126,9 @@
                                     <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
                                 </svg>
                             </div>
-                            <h3 class="text-sm font-semibold text-white mb-1.5">RFC 6238 TOTP &amp; Gate Tokens</h3>
+                            <h3 class="text-sm font-semibold text-white mb-1.5">Backup Codes That Always Work</h3>
                             <p class="text-xs text-slate-400 leading-relaxed">
-                                Rotating 30-second one-time passcodes paired with isolated public gate tokens and replay protection so raw cryptographic secrets never leave the server.
+                                No signal? Use a 6-digit code that changes every 30 seconds. Each code works once, and your private keys stay on our servers.
                             </p>
                         </div>
                         <div class="mt-4 pt-3 border-t border-gray-700/50 flex items-center justify-between text-[11px] font-mono text-slate-400">
@@ -145,9 +145,9 @@
                                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                                 </svg>
                             </div>
-                            <h3 class="text-sm font-semibold text-white mb-1.5">Threat &amp; Session Telemetry</h3>
+                            <h3 class="text-sm font-semibold text-white mb-1.5">Know Who Is Signing In</h3>
                             <p class="text-xs text-slate-400 leading-relaxed">
-                                Granular audit trails of every gate challenge, IP origin, and device fingerprint with automated session revocation on suspicious or declined login events.
+                                A clear history of every sign-in: who, when, where, and on which device. Denied or suspicious attempts are blocked automatically.
                             </p>
                         </div>
                         <div class="mt-4 pt-3 border-t border-gray-700/50 flex items-center justify-between text-[11px] font-mono text-slate-400">
@@ -167,7 +167,7 @@
                             Experience Seamless 2FA Verification
                         </h3>
                         <p class="text-xs text-slate-400 leading-relaxed mb-4">
-                            See how ThreatShield intercepts sensitive actions with a clean, low-friction verification prompt—supporting both instant mobile push approvals and 6-digit TOTP codes.
+                            See what you and your staff will see: a simple check before anyone gets into your business tools, approved by phone or with a 6-digit code.
                         </p>
                         <div class="space-y-2 text-xs text-slate-300">
                             <div class="flex items-center gap-2">
@@ -290,11 +290,11 @@
             <section id="pricing" class="w-full max-w-4xl mt-16">
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-2">
                     <div>
-                        <span class="text-xs font-mono uppercase tracking-wider text-[#00BBFF]">Workspace Billing</span>
+                        <span class="text-xs font-mono uppercase tracking-wider text-[#00BBFF]">Plans for Every Business</span>
                         <h2 class="text-xl font-semibold text-white tracking-tight mt-1">Subscription Plans</h2>
                     </div>
                     <p class="text-xs text-slate-400 max-w-md">
-                        Scale your application gate capacity and authentication infrastructure tier from prototype to enterprise.
+                        Start free with up to 3 business apps, then upgrade as your business grows.
                     </p>
                 </div>
 

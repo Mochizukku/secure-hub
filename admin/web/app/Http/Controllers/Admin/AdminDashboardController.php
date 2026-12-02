@@ -78,6 +78,18 @@ class AdminDashboardController extends Controller
         ]);
     }
 
+    /**
+     * The mobile app's counterpart of the values dashboard() renders into the page.
+     */
+    public function preferences(AdminPreferences $preferences): JsonResponse
+    {
+        return response()->json([
+            'preferences' => $preferences->get(Auth::id()),
+            'options' => AdminPreferences::OPTIONS,
+            'defaults' => AdminPreferences::DEFAULTS,
+        ]);
+    }
+
     public function savePreferences(Request $request, AdminPreferences $preferences): JsonResponse
     {
         $data = $request->validate([

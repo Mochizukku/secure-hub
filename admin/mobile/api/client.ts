@@ -45,21 +45,72 @@ const API = axios.create({
   headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
 });
 
-export type AdminDevice = {
-  id: number;
-  name: string;
-  owner: string;
-  location: string;
-  status: string;
-  state: string;
+export type AdminTier = {
+  key: string;
+  label: string;
+  price: string;
+  subscribers: number;
+  trialing: number;
+  share: number;
+  revenue: string;
 };
 
-export type AdminOverview = {
+export type AdminSummary = {
   adminName: string;
   metrics: { users: number; sessions: number; devices: number; health: string };
-  devices: AdminDevice[];
-  audit: Array<{ time: string; actor: string; action: string; target: string; severity: string }>;
+  system: { database: { status: string; latency_ms: number | null; driver: string } };
+  subscriptions: {
+    tiers: AdminTier[];
+    totals: { subscribers: number; paid_subscribers: number; revenue: string };
+    paid_tiers: Array<{ key: string; label: string }>;
+    monthly: Array<{ month: string; tiers: Record<string, number>; new: number; revenue: string }>;
+    note: string;
+  };
 };
+
+export type AdminPreferences = { theme: string; accent: string; density: string; start_page: string };
+
+export type PreferenceSettings = {
+  preferences: AdminPreferences;
+  options: Record<keyof AdminPreferences, string[]>;
+  defaults: AdminPreferences;
+};
+
+export type DeviceRow = { id: number; name: string; owner: string; ip: string; location: string; status: string; state: string };
+
+export type DeviceAction = 'remote_lock' | 'revoke_tokens' | 'mark_recovered';
+
+export type AuditRow = { time: string | null; actor: string; action: string; target: string; severity: string };
+
+export type UserRow = { id: number; name: string; email: string; plan_key: string; plan: string | null; apps: number; devices: number; created_at: string | null };
+
+export type PurchaseRow = { id: number; user_email: string; user_name: string; month: string; plan: string; price: string; status: string; started: string; expires: string; expiry_state: string };
+
+export type PurchaseReceipt = {
+  number: string;
+  purchased_at: string;
+  plan: string;
+  price: string;
+  status: string;
+  ends_at: string;
+  buyer: { name: string; email: string; id: number | null };
+  card: { brand: string; last4: string; expiry: string } | null;
+  card_note: string | null;
+  generated_at: string;
+};
+
+export type SessionRow = { user: string; device: string | null; client: string; ip: string; last_seen: string };
+
+export type TableColumn = { key: string; label: string; filterable: boolean };
+
+// `valueLabel` is display only and is never sent to the server.
+export type TableQuery = { page: number; column: string; value: string; valueLabel: string; search: string };
+
+export type TablePage<Row> = { columns: TableColumn[]; rows: Row[]; page: number; total: number; last_page: number; from: number; to: number };
+
+export type TableRows = { users: UserRow; purchases: PurchaseRow; sessions: SessionRow; devices: DeviceRow; audit: AuditRow };
+
+export type TableValues = { values: Array<{ value: string; label: string; count: number }>; truncated: boolean };
 
 export const getAdminApiBaseUrl = () => `${baseUrls[activeBaseUrlIndex]}${adminPathFor(baseUrls[activeBaseUrlIndex])}`;
 
@@ -82,12 +133,40 @@ const setToken = async (token: string | null) => {
   else await SecureStore.deleteItemAsync(TOKEN_KEY);
 };
 
+// Proof that the password step passed. Kept in memory only.
+export type SignInChallenge = {
+  message: string;
+  challenge: string;
+  masked_email: string;
+  expires_in: number;
+  resend_wait: number;
+};
+
 export const login = async (email: string, password: string) => {
   const response = await request(`${adminPath()}/api/login`, {
     method: 'POST',
     data: { email, password, device_name: `${Platform.OS} admin app` },
   });
+  return response.data as SignInChallenge;
+};
+
+// A lost response must not be replayed: the first attempt may have used the code.
+export const verifyCode = async (challenge: string, code: string) => {
+  const response = await request(`${adminPath()}/api/login/verify`, {
+    method: 'POST',
+    data: { challenge, code },
+    _adminNoRetry: true,
+  });
   await setToken(response.data.token);
+};
+
+export const resendCode = async (challenge: string) => {
+  const response = await request(`${adminPath()}/api/login/resend`, {
+    method: 'POST',
+    data: { challenge },
+    _adminNoRetry: true,
+  });
+  return response.data as SignInChallenge;
 };
 
 export const logout = async () => {
@@ -97,6 +176,8 @@ export const logout = async () => {
     await setToken(null);
   }
 };
+
+export const hasResponse = (error: unknown) => axios.isAxiosError(error) && !!error.response;
 
 export const isUnauthorized = (error: unknown) =>
   axios.isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0);
@@ -125,7 +206,7 @@ API.interceptors.response.use(
     const triedIndex = (config as (typeof config & { _adminEndpointIndex?: number }) | undefined)?._adminEndpointIndex ?? activeBaseUrlIndex;
     const attempt = (config as (typeof config & { _adminAttempt?: number }) | undefined)?._adminAttempt ?? 0;
     const maxAttempts = baseUrls.length * 2;
-    if (!error?.response && attempt + 1 < maxAttempts) {
+    if (!error?.response && !config?._adminNoRetry && attempt + 1 < maxAttempts) {
       const nextIndex = attempt % 2 === 0
         ? triedIndex
         : triedIndex + 1;
@@ -138,6 +219,44 @@ API.interceptors.response.use(
 
 const adminPath = () => adminPathFor(baseUrls[activeBaseUrlIndex]);
 
-export const getOverview = () => request(`${adminPath()}/api/overview`);
+export const getSummary = async () => {
+  const response = await request(`${adminPath()}/api/summary`);
+  return response.data as AdminSummary;
+};
+
+export const getTablePage = async <Table extends keyof TableRows>(table: Table, query: Partial<TableQuery> = {}) => {
+  const params = {
+    page: query.page ?? 1,
+    ...(query.column && query.value ? { column: query.column, value: query.value } : {}),
+    ...(query.search ? { search: query.search } : {}),
+  };
+  const response = await request(`${adminPath()}/api/tables/${table}`, { params });
+  return response.data as TablePage<TableRows[Table]>;
+};
+
+export const getTableValues = async (table: keyof TableRows, column: string, search = '') => {
+  const response = await request(`${adminPath()}/api/tables/${table}/values`, { params: { column, ...(search ? { q: search } : {}) } });
+  return response.data as TableValues;
+};
+
+// Not retried: a lost response may mean the action already ran.
+export const runDeviceAction = async (deviceId: number, action: DeviceAction) => {
+  await request(`${adminPath()}/api/token/devices/${deviceId}/action`, { method: 'POST', data: { action }, _adminNoRetry: true });
+};
+
+export const getPreferences = async () => {
+  const response = await request(`${adminPath()}/api/token/preferences`);
+  return response.data as PreferenceSettings;
+};
+
+export const savePreferences = async (preferences: AdminPreferences) => {
+  const response = await request(`${adminPath()}/api/token/preferences`, { method: 'POST', data: preferences });
+  return response.data as { message: string; preferences: AdminPreferences };
+};
+
+export const getReceipt = async (purchaseId: number) => {
+  const response = await request(`${adminPath()}/api/token/purchases/${purchaseId}/receipt`);
+  return response.data as PurchaseReceipt;
+};
 
 export default API;

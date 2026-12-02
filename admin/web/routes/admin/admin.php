@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminReceiptController;
 use App\Http\Controllers\Admin\AdminTableController;
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureAdminToken;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -27,6 +28,16 @@ Route::prefix('admin')->group(function () {
     Route::post('/login/verify', [AdminAuthController::class, 'verifyOtp'])->middleware('throttle:10,1')->name('admin.otp.verify');
     Route::post('/login/resend', [AdminAuthController::class, 'resendOtp'])->middleware('throttle:3,1')->name('admin.otp.resend');
     Route::post('/api/login', [AdminAuthController::class, 'apiLogin'])->middleware('throttle:5,1')->name('admin.api.login');
+    Route::post('/api/login/verify', [AdminAuthController::class, 'apiVerifyOtp'])->middleware('throttle:10,1,admin-api-otp-verify')->name('admin.api.otp.verify');
+    Route::post('/api/login/resend', [AdminAuthController::class, 'apiResendOtp'])->middleware('throttle:3,1,admin-api-otp-resend')->name('admin.api.otp.resend');
+});
+
+// Mobile counterparts of the POST endpoints below. Exempt from CSRF, so bearer tokens only.
+Route::prefix('admin/api/token')->middleware([EnsureAdmin::class, EnsureAdminToken::class])->group(function () {
+    Route::post('/devices/{device}/action', [AdminDashboardController::class, 'deviceAction'])->name('admin.api.token.devices.action');
+    Route::get('/preferences', [AdminDashboardController::class, 'preferences'])->name('admin.api.token.preferences');
+    Route::post('/preferences', [AdminDashboardController::class, 'savePreferences'])->name('admin.api.token.preferences.save');
+    Route::get('/purchases/{subscription}/receipt', [AdminReceiptController::class, 'data'])->whereNumber('subscription')->name('admin.api.token.purchases.receipt');
 });
 
 Route::prefix('admin')->middleware(EnsureAdmin::class)->group(function () {

@@ -1,30 +1,29 @@
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
 import axios from 'axios';
-import { login } from '../api/client';
+import { login, SignInChallenge } from '../api/client';
 import { ThemeProvider, ThemeTokens, useTheme } from '../theme/ThemeContext';
+import AdminOtp from './AdminOtp';
 
-function LoginContent({ onSignedIn }: { onSignedIn: () => void }) {
+function LoginContent({ initialError, onCodeSent }: { initialError: string; onCodeSent: (challenge: SignInChallenge) => void }) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initialError);
   const [submitting, setSubmitting] = useState(false);
 
   const submit = async () => {
     setSubmitting(true);
     setError('');
     try {
-      await login(email.trim(), password);
-      setPassword('');
-      onSignedIn();
+      onCodeSent(await login(email.trim(), password));
     } catch (e) {
       const status = axios.isAxiosError(e) ? e.response?.status : undefined;
       setError(status === 422 ? 'These credentials do not match an administrator account.'
         : status === 429 ? 'Too many attempts. Try again in a minute.'
-          : 'Admin server unavailable.');
-    } finally {
+          : status === 503 ? 'We could not send the sign-in code. Check the mail settings on the admin server.'
+            : 'Admin server unavailable.');
       setSubmitting(false);
     }
   };
@@ -41,17 +40,29 @@ function LoginContent({ onSignedIn }: { onSignedIn: () => void }) {
   </View></SafeAreaView>;
 }
 
-export default function AdminLogin(props: { onSignedIn: () => void }) {
-  return <ThemeProvider><LoginContent {...props} /></ThemeProvider>;
+export default function AdminLogin({ onSignedIn }: { onSignedIn: () => void }) {
+  const [challenge, setChallenge] = useState<SignInChallenge | null>(null);
+  const [error, setError] = useState('');
+
+  const restart = (message: string) => {
+    setError(message);
+    setChallenge(null);
+  };
+
+  return <ThemeProvider>
+    {challenge
+      ? <AdminOtp initial={challenge} onSignedIn={onSignedIn} onRestart={restart} />
+      : <LoginContent initialError={error} onCodeSent={setChallenge} />}
+  </ThemeProvider>;
 }
 
 const createStyles = (theme: ThemeTokens) => StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: theme.colors.background, justifyContent: 'center', padding: theme.spacing.lg },
-  card: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.card, padding: theme.spacing.lg, gap: theme.spacing.md },
+  safeArea: { flex: 1, backgroundColor: theme.colors.background, justifyContent: 'center' },
+  card: { margin: theme.spacing.lg, backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.card, padding: theme.spacing.lg, gap: theme.spacing.md },
   eyebrow: { color: theme.colors.textMuted, fontSize: 11, fontWeight: '600', letterSpacing: 1 },
   title: { color: theme.colors.text, fontSize: 22, fontWeight: '600', marginBottom: theme.spacing.xs },
   input: { minHeight: 44, borderColor: theme.colors.border, borderWidth: 1, borderRadius: theme.radius.control, backgroundColor: theme.colors.background, color: theme.colors.text, paddingHorizontal: theme.spacing.md, fontSize: 14 },
   error: { color: theme.colors.text, fontSize: 12 },
   button: { minHeight: 44, borderRadius: theme.radius.control, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { color: theme.colors.text, fontSize: 14, fontWeight: '600' },
+  buttonText: { color: theme.colors.onPrimary, fontSize: 14, fontWeight: '600' },
 });
