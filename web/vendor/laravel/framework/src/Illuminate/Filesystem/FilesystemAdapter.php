@@ -6,7 +6,6 @@ use Closure;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Filesystem\Cloud as CloudFilesystemContract;
-use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Illuminate\Contracts\Filesystem\Filesystem as FilesystemContract;
 use Illuminate\Http\File;
 use Illuminate\Http\Request;
@@ -35,7 +34,6 @@ use League\Flysystem\UnableToRetrieveMetadata;
 use League\Flysystem\UnableToSetVisibility;
 use League\Flysystem\UnableToWriteFile;
 use League\Flysystem\Visibility;
-use League\Flysystem\WhitespacePathNormalizer;
 use PHPUnit\Framework\Assert as PHPUnit;
 use Psr\Http\Message\StreamInterface;
 use RuntimeException;
@@ -296,7 +294,7 @@ class FilesystemAdapter implements CloudFilesystemContract
      */
     public function path($path)
     {
-        return $this->prefixer->prefixPath((new WhitespacePathNormalizer)->normalizePath($path));
+        return $this->prefixer->prefixPath($path);
     }
 
     /**
@@ -420,9 +418,7 @@ class FilesystemAdapter implements CloudFilesystemContract
      */
     protected function fallbackName($name)
     {
-        $fallback = str_replace('%', '', Str::ascii($name));
-
-        return $fallback !== '' ? $fallback : str_repeat('_', mb_strlen($name));
+        return str_replace('%', '', Str::ascii($name));
     }
 
     /**
@@ -668,52 +664,6 @@ class FilesystemAdapter implements CloudFilesystemContract
         }
 
         return true;
-    }
-
-    /**
-     * Copy a file to another disk.
-     *
-     * @param  \UnitEnum|string|\Illuminate\Contracts\Filesystem\Filesystem  $disk
-     * @param  string  $from
-     * @param  string|null  $to
-     * @return bool
-     */
-    public function copyToDisk($disk, $from, $to = null)
-    {
-        $destination = $disk instanceof FilesystemContract
-            ? $disk
-            : Container::getInstance()->make(FilesystemFactory::class)->disk($disk);
-
-        if ($destination === $this && ($to ?? $from) === $from) {
-            throw new InvalidArgumentException('Cannot copy a file to the same disk and path.');
-        }
-
-        $stream = $this->readStream($from);
-
-        if (! is_resource($stream)) {
-            return false;
-        }
-
-        try {
-            return $destination->writeStream($to ?? $from, $stream);
-        } finally {
-            if (is_resource($stream)) {
-                fclose($stream);
-            }
-        }
-    }
-
-    /**
-     * Move a file to another disk.
-     *
-     * @param  \UnitEnum|string|\Illuminate\Contracts\Filesystem\Filesystem  $disk
-     * @param  string  $from
-     * @param  string|null  $to
-     * @return bool
-     */
-    public function moveToDisk($disk, $from, $to = null)
-    {
-        return $this->copyToDisk($disk, $from, $to) && $this->delete($from);
     }
 
     /**

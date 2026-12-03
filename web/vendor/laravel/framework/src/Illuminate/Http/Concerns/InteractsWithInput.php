@@ -86,9 +86,7 @@ trait InteractsWithInput
      */
     public function all($keys = null)
     {
-        $input = $this->input();
-
-        $input = array_replace_recursive($input, $this->allFiles(), $input);
+        $input = array_replace_recursive($this->allFiles(), $this->input());
 
         if (! $keys) {
             return $input;

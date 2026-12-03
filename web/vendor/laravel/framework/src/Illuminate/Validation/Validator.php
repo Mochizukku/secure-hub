@@ -43,7 +43,7 @@ class Validator implements ValidatorContract
     /**
      * The Presence Verifier implementation.
      *
-     * @var \Illuminate\Validation\PresenceVerifierInterface|null
+     * @var \Illuminate\Validation\PresenceVerifierInterface
      */
     protected $presenceVerifier;
 
@@ -57,7 +57,7 @@ class Validator implements ValidatorContract
     /**
      * Attributes that should be excluded from the validated data.
      *
-     * @var array<string, string>
+     * @var array
      */
     protected $excludeAttributes = [];
 
@@ -571,19 +571,8 @@ class Validator implements ValidatorContract
      */
     protected function shouldBeExcluded($attribute)
     {
-        $prefix = '';
-
-        foreach (explode('.', $attribute) as $segment) {
-            $prefix .= $segment;
-
-            if (isset($this->excludeAttributes[$prefix])) {
-                return true;
-            }
-
-            $prefix .= '.';
-        }
-
-        return false;
+        return array_any($this->excludeAttributes, fn ($excludeAttribute) => $attribute === $excludeAttribute ||
+            Str::startsWith($attribute, $excludeAttribute.'.'));
     }
 
     /**
@@ -669,15 +658,13 @@ class Validator implements ValidatorContract
 
         $missingValue = new stdClass;
 
-        $parentKeys = $this->excludeUnvalidatedArrayKeys ? $this->parentRuleKeys() : [];
-
         foreach ($this->getRules() as $key => $rules) {
             $value = data_get($this->getData(), $key, $missingValue);
 
             if ($this->excludeUnvalidatedArrayKeys &&
                 (in_array('array', $rules) || in_array('list', $rules)) &&
                 $value !== null &&
-                isset($parentKeys[$key])) {
+                ! empty(preg_grep('/^'.preg_quote($key, '/').'\.+/', array_keys($this->getRules())))) {
                 continue;
             }
 
@@ -687,26 +674,6 @@ class Validator implements ValidatorContract
         }
 
         return $this->replacePlaceholders($results);
-    }
-
-    /**
-     * Get the rule keys that have nested rules beneath them.
-     *
-     * @return array<string, true>
-     */
-    protected function parentRuleKeys()
-    {
-        $parentKeys = [];
-
-        foreach (array_keys($this->getRules()) as $key) {
-            while (str_contains($key, '.')) {
-                $key = Str::beforeLast($key, '.');
-
-                $parentKeys[$key] = true;
-            }
-        }
-
-        return $parentKeys;
     }
 
     /**
@@ -789,7 +756,7 @@ class Validator implements ValidatorContract
      */
     protected function getExplicitKeys($attribute)
     {
-        $pattern = str_replace('\*', '([^\.]*)', preg_quote($this->getPrimaryAttribute($attribute), '/'));
+        $pattern = str_replace('\*', '([^\.]+)', preg_quote($this->getPrimaryAttribute($attribute), '/'));
 
         if (preg_match('/^'.$pattern.'/', $attribute, $keys)) {
             array_shift($keys);
@@ -1068,7 +1035,9 @@ class Validator implements ValidatorContract
      */
     protected function excludeAttribute(string $attribute)
     {
-        $this->excludeAttributes[$attribute] = $attribute;
+        $this->excludeAttributes[] = $attribute;
+
+        $this->excludeAttributes = array_unique($this->excludeAttributes);
     }
 
     /**

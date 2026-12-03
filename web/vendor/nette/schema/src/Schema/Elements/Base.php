@@ -8,7 +8,8 @@
 namespace Nette\Schema\Elements;
 
 use Nette;
-use Nette\Schema\{Context, Helpers};
+use Nette\Schema\Context;
+use Nette\Schema\Helpers;
 use function count, is_string;
 
 
@@ -26,81 +27,46 @@ trait Base
 	/** @var list<\Closure(mixed, Context): mixed> */
 	private array $transforms = [];
 	private ?string $deprecated = null;
-	private ?string $description = null;
-
-	/** @var ?\Closure(mixed, mixed): mixed */
-	private ?\Closure $mergeWith = null;
 
 
-	public function default(mixed $value): static
+	public function default(mixed $value): self
 	{
 		$this->default = $value;
 		return $this;
 	}
 
 
-	public function required(bool $state = true): static
+	public function required(bool $state = true): self
 	{
 		$this->required = $state;
 		return $this;
 	}
 
 
-	/**
-	 * Sets a pre-normalization callback applied to the raw input value before any validation.
-	 * @param  callable(mixed): mixed  $handler
-	 */
-	public function before(callable $handler): static
+	/** @param  callable(mixed): mixed  $handler */
+	public function before(callable $handler): self
 	{
-		if ($this->before) {
-			trigger_error(
-				'Calling before() repeatedly is deprecated, it replaces the previous handler while in 2.0 the handlers will be chained; merge them into one.',
-				E_USER_DEPRECATED,
-			);
-		}
-
 		$this->before = $handler(...);
 		return $this;
 	}
 
 
-	/**
-	 * Sets a custom strategy combining two layers. Must be a pure combiner; canonicalize layer shape in before() instead.
-	 * Either side may be null, a layer can legally be null.
-	 * @param  callable(mixed, mixed): mixed  $fn
-	 */
-	public function mergeWith(callable $fn): static
-	{
-		$this->mergeWith = $fn(...);
-		return $this;
-	}
-
-
-	/**
-	 * Casts the validated value to a built-in type or instantiates the given class; a null stays null for a class or ?type.
-	 */
-	public function castTo(string $type): static
+	public function castTo(string $type): self
 	{
 		return $this->transform(Helpers::getCastStrategy($type));
 	}
 
 
-	/**
-	 * Adds a post-validation transformation callback. The handler may also report errors via Context.
-	 * @param  callable(mixed, Context): mixed  $handler
-	 */
-	public function transform(callable $handler): static
+	/** @param  callable(mixed, Context): mixed  $handler */
+	public function transform(callable $handler): self
 	{
 		$this->transforms[] = $handler(...);
 		return $this;
 	}
 
 
-	/**
-	 * Adds a custom validation assertion; optionally describe it for error messages.
-	 * @param  callable(mixed): bool  $handler
-	 */
-	public function assert(callable $handler, ?string $description = null): static
+	/** @param  callable(mixed): bool  $handler */
+	public function assert(callable $handler, ?string $description = null): self
 	{
 		$expected = $description ?? (is_string($handler) ? "$handler()" : '#' . count($this->transforms));
 		return $this->transform(function ($value, Context $context) use ($handler, $description, $expected) {
@@ -112,38 +78,15 @@ trait Base
 				Nette\Schema\Message::FailedAssertion,
 				['value' => $value, 'assertion' => $expected],
 			);
-			return null;
 		});
 	}
 
 
-	/**
-	 * Marks the item as deprecated; emits a warning with the given message when the item is used.
-	 */
-	public function deprecated(string $message = 'The item %path% is deprecated.'): static
+	/** Marks as deprecated */
+	public function deprecated(string $message = 'The item %path% is deprecated.'): self
 	{
 		$this->deprecated = $message;
 		return $this;
-	}
-
-
-	/**
-	 * Sets a human-readable description of the item; it does not affect validation.
-	 */
-	public function description(string $description): static
-	{
-		$this->description = $description;
-		return $this;
-	}
-
-
-	/**
-	 * The metadata every element reports from describe(); the element adds its own keys.
-	 * @return array{required: bool, description: ?string}
-	 */
-	protected function describeBase(): array
-	{
-		return ['required' => $this->required, 'description' => $this->description];
 	}
 
 
@@ -195,7 +138,7 @@ trait Base
 	}
 
 
-	/** @deprecated use Nette\Schema\Helpers::validateType() */
+	/** @deprecated use Nette\Schema\Validators::validateType() */
 	private function doValidate(mixed $value, string $expected, Context $context): bool
 	{
 		$isOk = $context->createChecker();
@@ -205,8 +148,8 @@ trait Base
 
 
 	/**
-	 * @deprecated use Nette\Schema\Helpers::validateRange()
-	 * @param  array{int|float|null, int|float|null}  $range
+	 * @deprecated use Nette\Schema\Validators::validateRange()
+	 * @param  array{?float, ?float}  $range
 	 */
 	private static function doValidateRange(mixed $value, array $range, Context $context, string $types = ''): bool
 	{

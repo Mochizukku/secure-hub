@@ -68,16 +68,14 @@ class BelongsToManyRelationship
      * Specify the model instances to always use when creating relationships.
      *
      * @param  \Illuminate\Support\Collection  $recycle
-     * @return static
+     * @return $this
      */
     public function recycle($recycle)
     {
-        $relationship = clone $this;
-
         if ($this->factory instanceof Factory) {
-            $relationship->factory = $this->factory->recycle($recycle);
+            $this->factory = $this->factory->recycle($recycle);
         }
 
-        return $relationship;
+        return $this;
     }
 }

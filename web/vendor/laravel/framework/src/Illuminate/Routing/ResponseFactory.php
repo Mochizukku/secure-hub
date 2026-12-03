@@ -121,21 +121,6 @@ class ResponseFactory implements FactoryContract
     }
 
     /**
-     * Create a new Markdown response instance.
-     *
-     * @param  string  $content
-     * @param  int  $status
-     * @param  array  $headers
-     * @return \Illuminate\Http\Response
-     */
-    public function markdown($content = '', $status = 200, array $headers = [])
-    {
-        return $this->make($content, $status, array_merge($headers, [
-            'Content-Type' => 'text/markdown',
-        ]));
-    }
-
-    /**
      * Create a new event stream response.
      *
      * @param  \Closure  $callback
@@ -164,7 +149,7 @@ class ResponseFactory implements FactoryContract
                     }
 
                     echo "event: $event\n";
-                    echo 'data: '.preg_replace('/\r\n|\r|\n/', "\ndata: ", (string) $message);
+                    echo 'data: '.$message;
                     echo "\n\n";
 
                     if (ob_get_level() > 0) {
@@ -183,7 +168,7 @@ class ResponseFactory implements FactoryContract
                     }
 
                     echo "event: $endEvent\n";
-                    echo 'data: '.preg_replace('/\r\n|\r|\n/', "\ndata: ", (string) $endStreamWith);
+                    echo 'data: '.$endStreamWith;
                     echo "\n\n";
 
                     if (ob_get_level() > 0) {
@@ -307,9 +292,7 @@ class ResponseFactory implements FactoryContract
      */
     protected function fallbackName($name)
     {
-        $fallback = str_replace('%', '', Str::ascii($name));
-
-        return $fallback !== '' ? $fallback : str_repeat('_', mb_strlen($name));
+        return str_replace('%', '', Str::ascii($name));
     }
 
     /**

@@ -13,12 +13,7 @@ class Numeric implements Stringable
     /**
      * The constraints for the number rule.
      */
-    protected array $constraints = [];
-
-    public function __construct(bool $strict = false)
-    {
-        $this->addRule($strict ? 'numeric:strict' : 'numeric');
-    }
+    protected array $constraints = ['numeric'];
 
     /**
      * The field under validation must have a size between the given min and max (inclusive).

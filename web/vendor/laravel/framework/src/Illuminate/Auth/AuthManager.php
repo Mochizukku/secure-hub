@@ -180,7 +180,7 @@ class AuthManager implements FactoryContract
      * Get the guard configuration.
      *
      * @param  string  $name
-     * @return array|null
+     * @return array
      */
     protected function getConfig($name)
     {

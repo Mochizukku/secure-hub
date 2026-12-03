@@ -102,7 +102,7 @@ trait Creator
             throw new InvalidFormatException($exception->getMessage(), 0, $exception);
         }
 
-        $this->constructedObjectId = spl_object_id($this);
+        $this->constructedObjectId = spl_object_hash($this);
 
         self::setLastErrors(parent::getLastErrors());
     }
@@ -134,7 +134,7 @@ trait Creator
      */
     public function __clone(): void
     {
-        $this->constructedObjectId = spl_object_id($this);
+        $this->constructedObjectId = spl_object_hash($this);
     }
 
     /**
@@ -673,10 +673,6 @@ trait Creator
     /**
      * Create a Carbon instance from a specific ISO format (same replacements as ->isoFormat()).
      *
-     * Era tokens (N to NNNNN, y, yy, yyy, yyyy, yo) are read with the "eras" of $locale: the era name gives the
-     * era and the year is the year of this era, so 'D MMMM N y' with 'th' reads '29 กุมภาพันธ์ พ.ศ. 2567' as
-     * 2024-02-29. Without any N token, the era of today's date in this locale is used.
-     *
      * @param string                       $format     Datetime format
      * @param string                       $time
      * @param DateTimeZone|string|int|null $timezone   optional timezone
@@ -719,16 +715,8 @@ trait Creator
             );
         }, $format);
 
-        [$format, $time] = self::resolveIsoFormatEras($format, $time, $locale, $translator);
-
-        $dayOfYearUsed = false;
-        $format = preg_replace_callback('/(?<!\\\\)(\\\\{2})*('.CarbonInterface::ISO_FORMAT_REGEXP.'|[A-Za-z])/', function ($match) use (&$dayOfYearUsed) {
+        $format = preg_replace_callback('/(?<!\\\\)(\\\\{2})*('.CarbonInterface::ISO_FORMAT_REGEXP.'|[A-Za-z])/', function ($match) {
             [$code] = $match;
-
-            // ISO day of year starts at 1 while the native "z" starts at 0
-            if ($code === 'DDD' || $code === 'DDDD' || $code === 'DDDo') {
-                $dayOfYearUsed = true;
-            }
 
             static $replacements = null;
 
@@ -824,13 +812,7 @@ trait Creator
             return $format;
         }, $format);
 
-        $date = static::rawCreateFromFormat($format, $time, $timezone);
-
-        if ($dayOfYearUsed && $date) {
-            $date = $date->subDay();
-        }
-
-        return $date;
+        return static::rawCreateFromFormat($format, $time, $timezone);
     }
 
     /**
@@ -877,22 +859,9 @@ trait Creator
      */
     public static function createFromLocaleIsoFormat(string $format, string $locale, string $time, $timezone = null): ?static
     {
-        $translatedTime = static::translateTimeString($time, $locale, static::DEFAULT_LOCALE, CarbonInterface::TRANSLATE_MONTHS | CarbonInterface::TRANSLATE_DAYS | CarbonInterface::TRANSLATE_MERIDIEM);
+        $time = static::translateTimeString($time, $locale, static::DEFAULT_LOCALE, CarbonInterface::TRANSLATE_MONTHS | CarbonInterface::TRANSLATE_DAYS | CarbonInterface::TRANSLATE_MERIDIEM);
 
-        try {
-            return static::createFromIsoFormat($format, $translatedTime, $timezone, $locale);
-        } catch (InvalidFormatException $exception) {
-            // Show the given string in error messages rather than its translation to English
-            if ($translatedTime === $time || !str_contains($exception->getMessage(), "'$translatedTime'")) {
-                throw $exception;
-            }
-
-            throw new InvalidFormatException(
-                str_replace("'$translatedTime'", "'$time'", $exception->getMessage()),
-                $exception->getCode(),
-                $exception,
-            );
-        }
+        return static::createFromIsoFormat($format, $time, $timezone, $locale);
     }
 
     /**

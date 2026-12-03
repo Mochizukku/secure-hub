@@ -61,7 +61,7 @@ class ConfigCacheCommand extends Command
 
         $configPath = $this->laravel->getCachedConfigPath();
 
-        $this->files->replace(
+        $this->files->put(
             $configPath, '<?php return '.var_export($config, true).';'.PHP_EOL
         );
 

@@ -485,21 +485,23 @@ class Kernel implements KernelContract
     protected function addToMiddlewarePriorityRelative($existing, $middleware, $after = true)
     {
         if (! in_array($middleware, $this->middlewarePriority)) {
-            $index = null;
+            $index = $after ? 0 : count($this->middlewarePriority);
 
             foreach ((array) $existing as $existingMiddleware) {
                 if (in_array($existingMiddleware, $this->middlewarePriority)) {
                     $middlewareIndex = array_search($existingMiddleware, $this->middlewarePriority);
 
-                    if ($after && (is_null($index) || $middlewareIndex >= $index)) {
+                    if ($after && $middlewareIndex > $index) {
                         $index = $middlewareIndex + 1;
-                    } elseif ($after === false && (is_null($index) || $middlewareIndex < $index)) {
+                    } elseif ($after === false && $middlewareIndex < $index) {
                         $index = $middlewareIndex;
                     }
                 }
             }
 
-            if (is_null($index) || $index === count($this->middlewarePriority)) {
+            if ($index === 0 && $after === false) {
+                array_unshift($this->middlewarePriority, $middleware);
+            } elseif (($after && $index === 0) || $index === count($this->middlewarePriority)) {
                 $this->middlewarePriority[] = $middleware;
             } else {
                 array_splice($this->middlewarePriority, $index, 0, $middleware);

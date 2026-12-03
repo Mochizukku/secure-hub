@@ -46,20 +46,12 @@ class ScheduleInterruptCommand extends Command
     /**
      * Execute the console command.
      *
-     * @return int
+     * @return void
      */
     public function handle()
     {
-        if (! Schedule::$interruptible) {
-            $this->components->error('Schedule interrupting is currently disabled.');
-
-            return self::FAILURE;
-        }
-
-        $this->cache->forever('illuminate:schedule:interrupt', Date::now()->getTimestampMs());
+        $this->cache->put('illuminate:schedule:interrupt', true, Date::now()->endOfMinute());
 
         $this->components->info('Broadcasting schedule interrupt signal.');
-
-        return self::SUCCESS;
     }
 }

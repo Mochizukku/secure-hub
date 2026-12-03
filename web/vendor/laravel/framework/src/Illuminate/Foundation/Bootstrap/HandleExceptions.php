@@ -28,7 +28,7 @@ class HandleExceptions
     /**
      * The application instance.
      *
-     * @var \Illuminate\Contracts\Foundation\Application|null
+     * @var \Illuminate\Contracts\Foundation\Application
      */
     protected static $app;
 
@@ -64,7 +64,7 @@ class HandleExceptions
      * @param  string  $message
      * @param  string  $file
      * @param  int  $line
-     * @return false|void
+     * @return void
      *
      * @throws \ErrorException
      */
@@ -74,8 +74,6 @@ class HandleExceptions
             $this->handleDeprecationError($message, $file, $line, $level);
         } elseif (error_reporting() & $level) {
             throw new ErrorException($message, 0, $level, $file, $line);
-        } else {
-            return false;
         }
     }
 
@@ -107,9 +105,7 @@ class HandleExceptions
 
             with($logger->channel('deprecations'), function ($log) use ($message, $file, $line, $level, $options) {
                 if ($options['trace'] ?? false) {
-                    $log->warning($message, [
-                        'exception' => new ErrorException($message, 0, $level, $file, $line),
-                    ]);
+                    $log->warning((string) new ErrorException($message, 0, $level, $file, $line));
                 } else {
                     $log->warning(sprintf('%s in %s on line %s',
                         $message, $file, $line

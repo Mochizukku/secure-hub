@@ -350,8 +350,7 @@ trait Localization
         return substr(preg_replace_callback(
             '/(?<=[\d\s+.\/,_-])('.implode('|', $fromTranslations).')(?=[\d\s+.\/,_-])/iu',
             function ($match) use ($fromTranslations, $toTranslations, $monthNameCount, $firstNumberOffset) {
-                /* @var list<list{int, string}> $match */
-                [[$chunk, $offset]] = $match; // @phpstan-ignore offsetAccess.nonArray
+                [[$chunk, $offset]] = $match;
 
                 $indexes = self::getMatchingWordIndexes($fromTranslations, $chunk);
 
@@ -558,12 +557,12 @@ trait Localization
     public static function localeHasShortUnits(string $locale): bool
     {
         return static::executeWithLocale($locale, function ($newLocale, TranslatorInterface $translator) {
-            return ($newLocale && (($year = static::translateWith($translator, 'y')) !== 'y' && $year !== static::translateWith($translator, 'year'))) || (
-                ($year = static::translateWith($translator, 'd')) !== 'd' &&
-                    $year !== static::translateWith($translator, 'day')
+            return ($newLocale && (($y = static::translateWith($translator, 'y')) !== 'y' && $y !== static::translateWith($translator, 'year'))) || (
+                ($y = static::translateWith($translator, 'd')) !== 'd' &&
+                    $y !== static::translateWith($translator, 'day')
             ) || (
-                ($year = static::translateWith($translator, 'h')) !== 'h' &&
-                    $year !== static::translateWith($translator, 'hour')
+                ($y = static::translateWith($translator, 'h')) !== 'h' &&
+                    $y !== static::translateWith($translator, 'hour')
             );
         });
     }

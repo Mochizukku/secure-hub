@@ -82,7 +82,7 @@ class DynamoDbFailedJobProvider implements FailedJobProviderInterface
      * Get the IDs of all of the failed jobs.
      *
      * @param  string|null  $queue
-     * @return list<string|int>
+     * @return array
      */
     public function ids($queue = null)
     {
@@ -95,7 +95,7 @@ class DynamoDbFailedJobProvider implements FailedJobProviderInterface
     /**
      * Get a list of all of the failed jobs.
      *
-     * @return list<object>
+     * @return array
      */
     public function all()
     {
@@ -178,15 +178,14 @@ class DynamoDbFailedJobProvider implements FailedJobProviderInterface
     }
 
     /**
-     * Flush the failed jobs from storage.
+     * Flush all of the failed jobs from storage.
      *
      * @param  int|null  $hours
-     * @param  string|null  $queue
      * @return void
      *
      * @throws \Exception
      */
-    public function flush($hours = null, $queue = null)
+    public function flush($hours = null)
     {
         throw new Exception("DynamoDb failed job storage may not be flushed. Please use DynamoDb's TTL features on your expires_at attribute.");
     }

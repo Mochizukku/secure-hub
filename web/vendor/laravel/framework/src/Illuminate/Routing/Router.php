@@ -124,7 +124,7 @@ class Router implements BindingRegistrar, RegistrarContract
     /**
      * The registered custom implicit binding callback.
      *
-     * @var callable|null
+     * @var array
      */
     protected $implicitBindingCallback;
 
@@ -133,7 +133,7 @@ class Router implements BindingRegistrar, RegistrarContract
      *
      * @var string[]
      */
-    public static $verbs = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'QUERY'];
+    public static $verbs = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 
     /**
      * Create a new Router instance.
@@ -218,18 +218,6 @@ class Router implements BindingRegistrar, RegistrarContract
     public function options($uri, $action = null)
     {
         return $this->addRoute('OPTIONS', $uri, $action);
-    }
-
-    /**
-     * Register a new QUERY route with the router.
-     *
-     * @param  string  $uri
-     * @param  array|string|callable|null  $action
-     * @return \Illuminate\Routing\Route
-     */
-    public function query($uri, $action = null)
-    {
-        return $this->addRoute('QUERY', $uri, $action);
     }
 
     /**
@@ -761,7 +749,6 @@ class Router implements BindingRegistrar, RegistrarContract
     public function dispatch(Request $request)
     {
         $this->currentRequest = $request;
-        $this->current = null;
 
         return $this->dispatchToRoute($request);
     }
@@ -874,17 +861,15 @@ class Router implements BindingRegistrar, RegistrarContract
                         return false;
                     }
 
-                    $class = explode(':', $name, 2)[0];
-
-                    if (in_array($name, $excluded, true) || in_array($class, $excluded, true)) {
+                    if (in_array($name, $excluded, true)) {
                         return true;
                     }
 
-                    if (! class_exists($class)) {
+                    if (! class_exists($name)) {
                         return false;
                     }
 
-                    $reflection = new ReflectionClass($class);
+                    $reflection = new ReflectionClass($name);
 
                     return (new Collection($excluded))->contains(
                         fn ($exclude) => class_exists($exclude) && $reflection->isSubclassOf($exclude)

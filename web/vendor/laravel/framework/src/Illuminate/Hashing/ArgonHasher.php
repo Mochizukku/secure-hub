@@ -76,7 +76,7 @@ class ArgonHasher extends AbstractHasher implements HasherContract
     /**
      * Get the algorithm that should be used for hashing.
      *
-     * @return string
+     * @return int
      */
     protected function algorithm()
     {
@@ -87,7 +87,7 @@ class ArgonHasher extends AbstractHasher implements HasherContract
      * Check the given plain value against a hash.
      *
      * @param  string  $value
-     * @param  string|null  $hashedValue
+     * @param  string  $hashedValue
      * @param  array  $options
      * @return bool
      *

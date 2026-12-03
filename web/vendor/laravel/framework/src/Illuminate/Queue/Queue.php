@@ -5,7 +5,6 @@ namespace Illuminate\Queue;
 use Closure;
 use DateTimeInterface;
 use Illuminate\Bus\DebounceLock;
-use Illuminate\Bus\Queueable;
 use Illuminate\Bus\UniqueLock;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Cache\Repository as Cache;
@@ -13,9 +12,7 @@ use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
-use Illuminate\Events\CallQueuedListener;
 use Illuminate\Queue\Attributes\Backoff;
-use Illuminate\Queue\Attributes\CountCrashesAsExceptions;
 use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
 use Illuminate\Queue\Attributes\FailOnTimeout;
 use Illuminate\Queue\Attributes\MaxExceptions;
@@ -27,14 +24,13 @@ use Illuminate\Queue\Events\JobQueueing;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\InteractsWithTime;
-use Illuminate\Support\Queue\Concerns\ResolvesQueueRoutes;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
 abstract class Queue
 {
-    use InteractsWithTime, ReadsQueueAttributes, ResolvesQueueRoutes;
+    use InteractsWithTime, ReadsQueueAttributes;
 
     /**
      * The IoC container instance.
@@ -60,7 +56,7 @@ abstract class Queue
     /**
      * Indicates that jobs should be dispatched after all database transactions have committed.
      *
-     * @var bool|null
+     * @var bool
      */
     protected $dispatchAfterCommit;
 
@@ -182,7 +178,6 @@ abstract class Queue
             'maxTries' => $this->getJobTries($job),
             'maxExceptions' => $this->getAttributeValue($job, MaxExceptions::class, 'maxExceptions'),
             'failOnTimeout' => $this->getAttributeValue($job, FailOnTimeout::class, 'failOnTimeout') ?? false,
-            'countCrashesAsExceptions' => $this->getAttributeValue($job, CountCrashesAsExceptions::class, 'countCrashesAsExceptions') ?? false,
             'backoff' => $this->getJobBackoff($job),
             'timeout' => $this->getAttributeValue($job, Timeout::class, 'timeout'),
             'retryUntil' => $this->getJobExpiration($job),
@@ -437,18 +432,9 @@ abstract class Queue
      */
     protected function registerRollbackCallbacksForJobsThatDispatchAfterCommit($job)
     {
-        if ($job instanceof ShouldBeUnique ||
-            ($job instanceof CallQueuedListener && $job->shouldBeUnique())) {
-            $owner = isset(class_uses_recursive($job)[Queueable::class])
-                ? ($job->uniqueLockOwner ?? '')
-                : null;
-
+        if ($job instanceof ShouldBeUnique) {
             $this->container->make('db.transactions')->addCallbackForRollback(
-                function () use ($job, $owner) {
-                    if ($owner === '') {
-                        return;
-                    }
-
+                function () use ($job) {
                     (new UniqueLock($this->container->make(Cache::class)))->release($job);
                 }
             );
@@ -466,7 +452,7 @@ abstract class Queue
     /**
      * Raise the job queueing event.
      *
-     * @param  string|null  $queue
+     * @param  string  $queue
      * @param  \Closure|string|object  $job
      * @param  string  $payload
      * @param  \DateTimeInterface|\DateInterval|int|null  $delay
@@ -498,17 +484,6 @@ abstract class Queue
 
             $this->container['events']->dispatch(new JobQueued($this->connectionName, $queue, $jobId, $job, $payload, $delay));
         }
-    }
-
-    /**
-     * Get the routed queue name for the given queue.
-     *
-     * @param  string  $queue
-     * @return string
-     */
-    protected function resolveQueue($queue)
-    {
-        return $this->queueRoutes()->forwardedQueue($queue, $this->connectionName);
     }
 
     /**

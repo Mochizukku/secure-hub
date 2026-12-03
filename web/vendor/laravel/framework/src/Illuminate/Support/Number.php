@@ -45,7 +45,7 @@ class Number
             $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, $precision);
         }
 
-        return $formatter->format(static::withoutNegativeZero($number, $formatter->format(...)));
+        return $formatter->format($number);
     }
 
     /**
@@ -74,7 +74,7 @@ class Number
      */
     public static function parseInt(string $string, ?string $locale = null): int|false
     {
-        return self::parse($string, NumberFormatter::TYPE_INT64, $locale);
+        return self::parse($string, NumberFormatter::TYPE_INT32, $locale);
     }
 
     /**
@@ -170,7 +170,7 @@ class Number
             $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, $precision);
         }
 
-        return $formatter->format(static::withoutNegativeZero($number / 100, $formatter->format(...)));
+        return $formatter->format($number / 100);
     }
 
     /**
@@ -192,12 +192,7 @@ class Number
             $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, $precision);
         }
 
-        $currency = ! empty($in) ? $in : static::$currency;
-
-        return $formatter->formatCurrency(
-            static::withoutNegativeZero($number, fn ($number) => $formatter->formatCurrency($number, $currency)),
-            $currency,
-        );
+        return $formatter->formatCurrency($number, ! empty($in) ? $in : static::$currency);
     }
 
     /**
@@ -362,10 +357,6 @@ class Number
             $output[] = [$lower, $upper];
         }
 
-        if ($output !== [] && $lower == $to && end($output)[1] < $to) {
-            $output[] = [$lower, $to];
-        }
-
         return $output;
     }
 
@@ -484,21 +475,5 @@ class Number
 
             throw new RuntimeException('The "intl" PHP extension is required to use the ['.$method.'] method.');
         }
-    }
-
-    /**
-     * Replace a negative number that would be formatted as zero with zero, avoiding a "-0" result.
-     *
-     * @param  int|float  $number
-     * @param  callable(int|float): (string|false)  $format
-     * @return int|float
-     */
-    protected static function withoutNegativeZero(int|float $number, callable $format)
-    {
-        if ($number == 0) {
-            return 0;
-        }
-
-        return $number < 0 && $format(abs($number)) === $format(0) ? 0 : $number;
     }
 }

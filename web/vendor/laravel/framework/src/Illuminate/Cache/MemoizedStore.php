@@ -17,13 +17,6 @@ class MemoizedStore implements CanFlushLocks, LockProvider, Store
     protected $cache = [];
 
     /**
-     * The memoized tagged cache instances.
-     *
-     * @var array<string, \Illuminate\Cache\MemoizedTaggedCache>
-     */
-    protected $taggedCaches = [];
-
-    /**
      * Create a new memoized cache instance.
      *
      * @param  string  $name
@@ -245,29 +238,6 @@ class MemoizedStore implements CanFlushLocks, LockProvider, Store
     }
 
     /**
-     * Begin executing a new tags operation.
-     *
-     * @param  array|mixed  $names
-     * @return \Illuminate\Cache\TaggedCache
-     *
-     * @throws \BadMethodCallException
-     */
-    public function tags($names)
-    {
-        $names = is_array($names) ? $names : func_get_args();
-
-        $key = serialize($names);
-
-        if (isset($this->taggedCaches[$key])) {
-            return $this->taggedCaches[$key];
-        }
-
-        return $this->taggedCaches[$key] = new MemoizedTaggedCache(
-            $this->repository->tags($names), $this
-        );
-    }
-
-    /**
      * Remove an item from the cache.
      *
      * @param  string  $key
@@ -289,23 +259,7 @@ class MemoizedStore implements CanFlushLocks, LockProvider, Store
     {
         $this->cache = [];
 
-        $result = $this->repository->flush();
-
-        $this->flushTagged();
-
-        return $result;
-    }
-
-    /**
-     * Remove all memoized items from the tagged caches.
-     *
-     * @return void
-     */
-    public function flushTagged()
-    {
-        foreach ($this->taggedCaches as $taggedCache) {
-            $taggedCache->flushMemoized();
-        }
+        return $this->repository->flush();
     }
 
     /**

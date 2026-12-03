@@ -4,7 +4,6 @@ namespace Illuminate\Database\Concerns;
 
 use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\MultipleRecordsFoundException;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Database\RecordNotFoundException;
@@ -209,7 +208,7 @@ trait BuildsQueries
                 return false;
             }
 
-            $lastId = $this->getLastIdFromChunk($results->last(), $alias);
+            $lastId = data_get($results->last(), $alias);
 
             if ($lastId === null) {
                 throw new RuntimeException("The chunkById operation was aborted because the [{$alias}] column is not present in the query result.");
@@ -259,40 +258,19 @@ trait BuildsQueries
 
         $this->enforceOrderBy();
 
-        $skip = $this->getOffset();
-        $remaining = $this->getLimit();
-
-        return new LazyCollection(function () use ($chunkSize, $skip, $remaining) {
+        return new LazyCollection(function () use ($chunkSize) {
             $page = 1;
 
             while (true) {
-                $offset = (($page - 1) * $chunkSize) + (int) $skip;
-
-                $limit = is_null($remaining) ? $chunkSize : min($chunkSize, $remaining);
-
-                if ($limit === 0) {
-                    return;
-                }
-
-                $results = $this->offset($offset)->limit($limit)->get();
+                $results = $this->forPage($page++, $chunkSize)->get();
 
                 foreach ($results as $result) {
                     yield $result;
                 }
 
-                $countResults = $results->count();
-
-                if (! is_null($remaining)) {
-                    $remaining = max($remaining - $countResults, 0);
-                }
-
-                if ($countResults < $chunkSize) {
+                if ($results->count() < $chunkSize) {
                     return;
                 }
-
-                unset($results);
-
-                $page++;
             }
         });
     }
@@ -349,71 +327,32 @@ trait BuildsQueries
 
         $alias ??= $column;
 
-        $skip = $this->getOffset();
-        $remaining = $this->getLimit();
-
-        return new LazyCollection(function () use ($chunkSize, $column, $alias, $descending, $skip, $remaining) {
+        return new LazyCollection(function () use ($chunkSize, $column, $alias, $descending) {
             $lastId = null;
-
-            $page = 1;
 
             while (true) {
                 $clone = clone $this;
 
-                if ($skip && $page > 1) {
-                    $clone->offset(0);
-                }
-
-                $limit = is_null($remaining) ? $chunkSize : min($chunkSize, $remaining);
-
-                if ($limit === 0) {
-                    return;
-                }
-
                 $results = match ($descending) {
-                    SortDirection::Ascending, false => $clone->forPageAfterId($limit, $lastId, $column)->get(),
-                    SortDirection::Descending, true => $clone->forPageBeforeId($limit, $lastId, $column)->get(),
+                    SortDirection::Ascending, false => $clone->forPageAfterId($chunkSize, $lastId, $column)->get(),
+                    SortDirection::Descending, true => $clone->forPageBeforeId($chunkSize, $lastId, $column)->get(),
                 };
 
                 foreach ($results as $result) {
                     yield $result;
                 }
 
-                $countResults = $results->count();
-
-                if (! is_null($remaining)) {
-                    $remaining = max($remaining - $countResults, 0);
-                }
-
-                if ($countResults < $chunkSize) {
+                if ($results->count() < $chunkSize) {
                     return;
                 }
 
-                $lastId = $this->getLastIdFromChunk($results->last(), $alias);
+                $lastId = $results->last()->{$alias};
 
                 if ($lastId === null) {
                     throw new RuntimeException("The lazyById operation was aborted because the [{$alias}] column is not present in the query result.");
                 }
-
-                unset($results);
-
-                $page++;
             }
         });
-    }
-
-    /**
-     * Get the ID of the last result of a chunk to continue paging from.
-     *
-     * @param  mixed  $result
-     * @param  string  $alias
-     * @return mixed
-     */
-    protected function getLastIdFromChunk($result, $alias)
-    {
-        return $result instanceof Model
-            ? $result->getRawOriginal($alias)
-            : data_get($result, $alias);
     }
 
     /**
@@ -491,16 +430,17 @@ trait BuildsQueries
         $orders = $this->ensureOrderForCursorPagination(! is_null($cursor) && $cursor->pointsToPreviousItems());
 
         if (! is_null($cursor)) {
-            $addCursorConditions = function (self $builder, $previousColumn, $originalColumn, $i, $source = null) use (&$addCursorConditions, $cursor, $orders) {
-                $source ??= $this;
+            // Reset the union bindings so we can add the cursor where in the correct position...
+            $this->setBindings([], 'union');
 
+            $addCursorConditions = function (self $builder, $previousColumn, $originalColumn, $i) use (&$addCursorConditions, $cursor, $orders) {
                 $unionBuilders = $builder->getUnionBuilders();
 
                 if (! is_null($previousColumn)) {
-                    $originalColumn ??= $this->getOriginalColumnNameForCursorPagination($source, $previousColumn);
+                    $originalColumn ??= $this->getOriginalColumnNameForCursorPagination($this, $previousColumn);
 
                     $builder->where(
-                        $originalColumn !== $previousColumn && Str::contains($originalColumn, ['(', ')']) ? new Expression($originalColumn) : $originalColumn,
+                        Str::contains($originalColumn, ['(', ')']) ? new Expression($originalColumn) : $originalColumn,
                         '=',
                         $cursor->parameter($previousColumn)
                     );
@@ -511,29 +451,33 @@ trait BuildsQueries
                             '=',
                             $cursor->parameter($previousColumn)
                         );
+
+                        $this->addBinding($unionBuilder->getRawBindings()['where'], 'union');
                     });
                 }
 
-                $builder->where(function (self $secondBuilder) use ($addCursorConditions, $cursor, $orders, $i, $unionBuilders, $source) {
+                $builder->where(function (self $secondBuilder) use ($addCursorConditions, $cursor, $orders, $i, $unionBuilders) {
                     ['column' => $column, 'direction' => $direction] = $orders[$i];
 
-                    $originalColumn = $this->getOriginalColumnNameForCursorPagination($source, $column);
+                    $originalColumn = $this->getOriginalColumnNameForCursorPagination($this, $column);
 
                     $secondBuilder->where(
-                        $originalColumn !== $column && Str::contains($originalColumn, ['(', ')']) ? new Expression($originalColumn) : $originalColumn,
+                        Str::contains($originalColumn, ['(', ')']) ? new Expression($originalColumn) : $originalColumn,
                         $direction === 'asc' ? '>' : '<',
                         $cursor->parameter($column)
                     );
 
                     if ($i < $orders->count() - 1) {
-                        $secondBuilder->orWhere(function (self $thirdBuilder) use ($addCursorConditions, $column, $originalColumn, $i, $source) {
-                            $addCursorConditions($thirdBuilder, $column, $originalColumn, $i + 1, $source);
+                        $secondBuilder->orWhere(function (self $thirdBuilder) use ($addCursorConditions, $column, $originalColumn, $i) {
+                            $addCursorConditions($thirdBuilder, $column, $originalColumn, $i + 1);
                         });
                     }
 
-                    $unionBuilders->each(function ($union) use ($column, $direction, $cursor, $i, $orders, $addCursorConditions) {
-                        $originalColumn = $this->getOriginalColumnNameForCursorPagination($union, $column);
-                        $union->where(function ($unionBuilder) use ($column, $direction, $cursor, $i, $orders, $addCursorConditions, $originalColumn, $union) {
+                    $unionBuilders->each(function ($unionBuilder) use ($column, $direction, $cursor, $i, $orders, $addCursorConditions) {
+                        $unionWheres = $unionBuilder->getRawBindings()['where'];
+
+                        $originalColumn = $this->getOriginalColumnNameForCursorPagination($unionBuilder, $column);
+                        $unionBuilder->where(function ($unionBuilder) use ($column, $direction, $cursor, $i, $orders, $addCursorConditions, $originalColumn, $unionWheres) {
                             $unionBuilder->where(
                                 $originalColumn,
                                 $direction === 'asc' ? '>' : '<',
@@ -541,23 +485,19 @@ trait BuildsQueries
                             );
 
                             if ($i < $orders->count() - 1) {
-                                $unionBuilder->orWhere(function (self $fourthBuilder) use ($addCursorConditions, $column, $originalColumn, $i, $union) {
-                                    $addCursorConditions($fourthBuilder, $column, $originalColumn, $i + 1, $union);
+                                $unionBuilder->orWhere(function (self $fourthBuilder) use ($addCursorConditions, $column, $originalColumn, $i) {
+                                    $addCursorConditions($fourthBuilder, $column, $originalColumn, $i + 1);
                                 });
                             }
+
+                            $this->addBinding($unionWheres, 'union');
+                            $this->addBinding($unionBuilder->getRawBindings()['where'], 'union');
                         });
                     });
                 });
             };
 
             $addCursorConditions($this, null, null, 0);
-
-            // The cursor constraints were added to the union queries, so their bindings need to be collected again...
-            $this->setBindings([], 'union');
-
-            $this->getUnionBuilders()->each(function ($unionBuilder) {
-                $this->addBinding($unionBuilder->getBindings(), 'union');
-            });
         }
 
         $this->limit($perPage + 1);

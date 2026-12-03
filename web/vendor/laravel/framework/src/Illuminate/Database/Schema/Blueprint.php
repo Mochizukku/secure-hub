@@ -54,21 +54,21 @@ class Blueprint
     /**
      * The storage engine that should be used for the table.
      *
-     * @var string|null
+     * @var string
      */
     public $engine;
 
     /**
      * The default character set that should be used for the table.
      *
-     * @var string|null
+     * @var string
      */
     public $charset;
 
     /**
      * The collation that should be used for the table.
      *
-     * @var string|null
+     * @var string
      */
     public $collation;
 
@@ -491,17 +491,6 @@ class Blueprint
     public function dropSpatialIndex($index)
     {
         return $this->dropIndexCommand('dropSpatialIndex', 'spatialIndex', $index);
-    }
-
-    /**
-     * Indicate that the given vector index should be dropped.
-     *
-     * @param  string|array  $index
-     * @return \Illuminate\Support\Fluent
-     */
-    public function dropVectorIndex($index)
-    {
-        return $this->dropIndexCommand('dropVectorIndex', 'vectorIndex', $index);
     }
 
     /**
@@ -1070,7 +1059,7 @@ class Blueprint
 
         $column = $column ?: $model->getForeignKey();
 
-        if (in_array($model->getKeyType(), ['int', 'integer'])) {
+        if ($model->getKeyType() === 'int') {
             return $this->foreignId($column)
                 ->table($model->getTable())
                 ->referencesModelColumn($model->getKeyName());

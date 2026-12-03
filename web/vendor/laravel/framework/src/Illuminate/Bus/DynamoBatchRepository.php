@@ -41,14 +41,14 @@ class DynamoBatchRepository implements BatchRepository
     /**
      * The time-to-live value for batch records.
      *
-     * @var int|null
+     * @var int
      */
     protected $ttl;
 
     /**
      * The name of the time-to-live attribute for batch records.
      *
-     * @var string|null
+     * @var string
      */
     protected $ttlAttribute;
 

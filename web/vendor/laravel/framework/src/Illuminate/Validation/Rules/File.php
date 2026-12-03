@@ -33,14 +33,14 @@ class File implements Rule, DataAwareRule, ValidatorAwareRule
     /**
      * The minimum size in kilobytes that the file can be.
      *
-     * @var null|int|float
+     * @var null|int
      */
     protected $minimumFileSize = null;
 
     /**
      * The maximum size in kilobytes that the file can be.
      *
-     * @var null|int|float
+     * @var null|int
      */
     protected $maximumFileSize = null;
 
@@ -120,7 +120,7 @@ class File implements Rule, DataAwareRule, ValidatorAwareRule
             ? call_user_func(static::$defaultCallback)
             : static::$defaultCallback;
 
-        return $file instanceof Rule ? $file : new static;
+        return $file instanceof Rule ? $file : new self();
     }
 
     /**

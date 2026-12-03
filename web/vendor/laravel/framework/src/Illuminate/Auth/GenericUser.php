@@ -56,11 +56,11 @@ class GenericUser implements UserContract
     /**
      * Get the password for the user.
      *
-     * @return string|null
+     * @return string
      */
     public function getAuthPassword()
     {
-        return $this->attributes[$this->getAuthPasswordName()] ?? null;
+        return $this->attributes[$this->getAuthPasswordName()];
     }
 
     /**
@@ -76,7 +76,7 @@ class GenericUser implements UserContract
     /**
      * Set the "remember me" token value.
      *
-     * @param  string|null  $value
+     * @param  string  $value
      * @return void
      */
     public function setRememberToken($value)

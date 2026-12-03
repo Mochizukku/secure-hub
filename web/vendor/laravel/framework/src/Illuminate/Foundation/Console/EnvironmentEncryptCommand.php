@@ -25,9 +25,9 @@ class EnvironmentEncryptCommand extends Command
                     {--key= : The encryption key}
                     {--cipher= : The encryption cipher}
                     {--env= : The environment to be encrypted}
-                    {--readable : Encrypt each variable individually with readable names, updating existing files and preserving unchanged values}
+                    {--readable : Encrypt each variable individually with readable, plain-text variable names}
                     {--prune : Delete the original environment file}
-                    {--force : Re-encrypt all values, overwriting the existing encrypted environment file}';
+                    {--force : Overwrite the existing encrypted environment file}';
 
     /**
      * The console command description.
@@ -64,25 +64,9 @@ class EnvironmentEncryptCommand extends Command
     {
         $cipher = $this->option('cipher') ?: 'AES-256-CBC';
 
-        $environmentFile = $this->option('env')
-            ? Str::finish($this->laravel->environmentPath(), DIRECTORY_SEPARATOR).'.env.'.$this->option('env')
-            : $this->laravel->environmentFilePath();
-
-        $encryptedFile = $environmentFile.'.encrypted';
-
-        if (! $this->files->exists($environmentFile)) {
-            $this->fail('Environment file not found.');
-        }
-
-        $encryptedFileExists = $this->files->exists($encryptedFile);
-
-        $preserve = $this->option('readable') && $encryptedFileExists && ! $this->option('force');
-
         $key = $this->option('key');
 
-        if (! $key && $this->input->isInteractive() && $preserve) {
-            $key = password('What is the encryption key?');
-        } elseif (! $key && $this->input->isInteractive()) {
+        if (! $key && $this->input->isInteractive()) {
             $ask = select(
                 label: 'What encryption key would you like to use?',
                 options: [
@@ -97,17 +81,23 @@ class EnvironmentEncryptCommand extends Command
             }
         }
 
-        if ($preserve && ($key === null || $key === '')) {
-            $this->fail('The existing encryption key is required to update the encrypted environment file.');
-        }
-
         $keyPassed = $key !== null;
+
+        $environmentFile = $this->option('env')
+            ? Str::finish($this->laravel->environmentPath(), DIRECTORY_SEPARATOR).'.env.'.$this->option('env')
+            : $this->laravel->environmentFilePath();
+
+        $encryptedFile = $environmentFile.'.encrypted';
 
         if (! $keyPassed) {
             $key = Encrypter::generateKey($cipher);
         }
 
-        if ($encryptedFileExists && ! $this->option('force') && ! $preserve) {
+        if (! $this->files->exists($environmentFile)) {
+            $this->fail('Environment file not found.');
+        }
+
+        if ($this->files->exists($encryptedFile) && ! $this->option('force')) {
             $this->fail('Encrypted environment file already exists.');
         }
 
@@ -116,21 +106,11 @@ class EnvironmentEncryptCommand extends Command
 
             $contents = $this->files->get($environmentFile);
 
-            $previous = $preserve
-                ? $this->files->get($encryptedFile)
-                : null;
-
             $encrypted = $this->option('readable')
-                ? $this->encryptWhileMaintainingReadability($contents, $encrypter, $previous)
+                ? $this->encryptReadableFormat($contents, $encrypter)
                 : $encrypter->encrypt($contents);
 
-            if ($encrypted !== $previous) {
-                $written = $this->files->put($encryptedFile, $encrypted);
-
-                if ($written === false) {
-                    $this->fail('Unable to write the encrypted environment file.');
-                }
-            }
+            $this->files->put($encryptedFile, $encrypted);
         } catch (Exception $e) {
             $this->fail($e->getMessage());
         }
@@ -153,19 +133,11 @@ class EnvironmentEncryptCommand extends Command
      *
      * @param  string  $contents
      * @param  \Illuminate\Encryption\Encrypter  $encrypter
-     * @param  string|null  $previous
      * @return string
      */
-    protected function encryptWhileMaintainingReadability(string $contents, Encrypter $encrypter, ?string $previous = null): string
+    protected function encryptReadableFormat(string $contents, Encrypter $encrypter): string
     {
         $result = '';
-        $existing = [];
-        $previousOutput = '';
-
-        foreach ($previous === null ? [] : $this->readEncryptedEntries($previous, $encrypter) as $entry) {
-            $existing[$entry['name']][] = $entry;
-            $previousOutput .= $entry['name'].'='.$entry['encrypted']."\n";
-        }
 
         foreach (Lines::process(preg_split('/\r\n|\r|\n/', $contents)) as $entry) {
             $pos = strpos($entry, '=');
@@ -177,65 +149,10 @@ class EnvironmentEncryptCommand extends Command
             $name = substr($entry, 0, $pos);
             $value = substr($entry, $pos + 1);
 
-            $existingEntry = null;
-
-            foreach ($existing[$name] ?? [] as $index => $candidate) {
-                if ($candidate['value'] === $value) {
-                    $existingEntry = $candidate;
-                    unset($existing[$name][$index]);
-
-                    break;
-                }
-            }
-
-            $result .= $name.'='.($existingEntry !== null
-                ? $existingEntry['encrypted']
-                : $encrypter->encryptString($value))."\n";
+            $result .= $name.'='.$encrypter->encryptString($value)."\n";
         }
 
-        return $previous !== null && $result === $previousOutput ? $previous : $result;
-    }
-
-    /**
-     * Authenticate the existing readable entries, preserving order and duplicate names.
-     *
-     * @param  string  $contents
-     * @param  \Illuminate\Encryption\Encrypter  $encrypter
-     * @return array
-     */
-    protected function readEncryptedEntries(string $contents, Encrypter $encrypter): array
-    {
-        if (Encrypter::appearsEncrypted($contents)) {
-            $this->fail('The existing encrypted environment file is not in readable format. Use --force to overwrite it.');
-        }
-
-        $entries = [];
-
-        foreach (preg_split('/\r\n|\r|\n/', $contents) as $index => $line) {
-            if (trim($line) === '' || str_starts_with(ltrim($line), '#')) {
-                continue;
-            }
-
-            $pos = strpos($line, '=');
-
-            if ($pos === false || $pos === 0) {
-                $this->fail('Invalid encrypted environment entry on line '.($index + 1).'.');
-            }
-
-            $encrypted = substr($line, $pos + 1);
-
-            try {
-                $value = $encrypter->decryptString($encrypted);
-            } catch (Exception $e) {
-                $this->fail('Unable to decrypt the encrypted environment entry on line '.($index + 1).'.');
-            }
-
-            $name = substr($line, 0, $pos);
-
-            $entries[] = compact('name', 'value', 'encrypted');
-        }
-
-        return $entries;
+        return $result;
     }
 
     /**

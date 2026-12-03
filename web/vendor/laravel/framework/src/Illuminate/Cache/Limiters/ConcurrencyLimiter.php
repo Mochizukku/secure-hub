@@ -2,7 +2,6 @@
 
 namespace Illuminate\Cache\Limiters;
 
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Throwable;
@@ -66,12 +65,12 @@ class ConcurrencyLimiter
      */
     public function block($timeout, $callback = null, $sleep = 250)
     {
-        $starting = Carbon::now()->getTimestamp();
+        $starting = time();
 
         $id = Str::random(20);
 
         while (! $slot = $this->acquire($id)) {
-            if (Carbon::now()->getTimestamp() - $timeout >= $starting) {
+            if (time() - $timeout >= $starting) {
                 throw new LimiterTimeoutException;
             }
 

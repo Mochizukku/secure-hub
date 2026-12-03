@@ -54,7 +54,7 @@ class ServeFile
      */
     protected function hasValidSignature(Request $request): bool
     {
-        return ! filter_var($request->query('upload', false), FILTER_VALIDATE_BOOLEAN) && (
+        return ! $request->boolean('upload') && (
             ($this->config['visibility'] ?? 'private') === 'public' ||
             $request->hasValidRelativeSignature()
         );

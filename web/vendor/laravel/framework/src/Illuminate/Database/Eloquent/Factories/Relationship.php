@@ -65,14 +65,12 @@ class Relationship
      * Specify the model instances to always use when creating relationships.
      *
      * @param  \Illuminate\Support\Collection  $recycle
-     * @return static
+     * @return $this
      */
     public function recycle($recycle)
     {
-        $relationship = clone $this;
+        $this->factory = $this->factory->recycle($recycle);
 
-        $relationship->factory = $this->factory->recycle($recycle);
-
-        return $relationship;
+        return $this;
     }
 }

@@ -247,7 +247,7 @@ class ServeCommand extends Command
     /**
      * Get the port for the command.
      *
-     * @return int
+     * @return string
      */
     protected function port()
     {

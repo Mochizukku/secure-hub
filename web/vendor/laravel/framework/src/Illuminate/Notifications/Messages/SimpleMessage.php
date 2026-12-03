@@ -59,7 +59,7 @@ class SimpleMessage
     /**
      * The action URL.
      *
-     * @var string|null
+     * @var string
      */
     public $actionUrl;
 

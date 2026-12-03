@@ -21,7 +21,7 @@ class PendingMail
     /**
      * The locale of the message.
      *
-     * @var string|null
+     * @var string
      */
     protected $locale;
 
@@ -59,7 +59,7 @@ class PendingMail
     /**
      * Set the locale of the message.
      *
-     * @param  string|null  $locale
+     * @param  string  $locale
      * @return $this
      */
     public function locale($locale)
@@ -161,7 +161,7 @@ class PendingMail
      * Populate the mailable with the addresses.
      *
      * @param  \Illuminate\Contracts\Mail\Mailable  $mailable
-     * @return \Illuminate\Contracts\Mail\Mailable
+     * @return \Illuminate\Mail\Mailable
      */
     protected function fill(MailableContract $mailable)
     {
